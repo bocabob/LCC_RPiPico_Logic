@@ -1,0 +1,420 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="http://openlcb.org/trunk/prototypes/xml/xslt/cdi.xsl"?>
+<cdi xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://openlcb.org/schema/cdi/1/4/cdi.xsd">
+    <identification>
+        <manufacturer>Gamble</manufacturer>
+        <model>Logic Controller</model>
+        <hardwareVersion>3.0</hardwareVersion>
+        <softwareVersion>35.1</softwareVersion>
+    </identification>
+    <acdi/>
+    <segment origin="0" space="253">
+        <name>Node</name>
+        <group>
+            <name>Node ID</name>
+            <description>User-provided description of the node</description>
+            <string size="63">
+                <name>Node Name</name>
+            </string>
+            <string size="64">
+                <name>Node Description</name>
+            </string>
+        </group>
+    </segment>
+    <segment origin="127" space="253">
+        <name>Reset Control</name>
+        <int size="1">
+            <name>At the next reset</name>
+            <default>238</default>
+            <map>
+                <relation><property>238</property><value>Normal Operation</value></relation>
+                <relation><property>255</property><value>Clear everything back to factory defaults</value></relation>
+            </map>
+        </int>
+    </segment>
+    <segment origin="128" space="253">
+        <name>Logic Settings</name>
+        <int size="1">
+            <name>At Startup</name>
+            <description>States are always remembered through a power cut. Asking also finds what changed while the power was off. Repeating sends everything that still applies again, which can throw turnouts.</description>
+            <default>1</default>
+            <map>
+                <relation><property>0</property><value>Remember only</value></relation>
+                <relation><property>1</property><value>Ask the layout</value></relation>
+                <relation><property>2</property><value>Ask the layout, then repeat what applies</value></relation>
+            </map>
+        </int>
+        <int size="1">
+            <name>Wait for Answers</name>
+            <description>Seconds to wait after the last question.</description>
+            <min>1</min>
+            <max>60</max>
+            <default>3</default>
+        </int>
+    </segment>
+    <segment origin="144" space="253">
+        <name>Track Circuits Received</name>
+        <group replication="8">
+            <name>Circuits</name>
+            <repname>Circuit</repname>
+            <string size="16">
+                <name>Description</name>
+            </string>
+            <eventid>
+                <name>Link</name>
+                <description>The sending circuit's Stop event. The seven events after it are the other speeds.</description>
+            </eventid>
+        </group>
+    </segment>
+    <segment origin="336" space="253">
+        <name>Track Circuits Sent</name>
+        <description>Events to copy into the actions of conditionals, one for each speed. Give the Stop event to the node that receives the circuit.</description>
+        <group replication="8">
+            <name>Circuits</name>
+            <repname>Circuit</repname>
+            <string size="16">
+                <name>Description</name>
+            </string>
+            <eventid>
+                <name>Stop</name>
+            </eventid>
+            <eventid>
+                <name>Restricting/Tumble Down</name>
+            </eventid>
+            <eventid>
+                <name>Slow</name>
+            </eventid>
+            <eventid>
+                <name>Medium</name>
+            </eventid>
+            <eventid>
+                <name>Limited</name>
+            </eventid>
+            <eventid>
+                <name>Approach</name>
+            </eventid>
+            <eventid>
+                <name>Approach Medium</name>
+            </eventid>
+            <eventid>
+                <name>Clear/Proceed</name>
+            </eventid>
+        </group>
+    </segment>
+    <segment origin="2048" space="253">
+        <name>Conditionals</name>
+        <group replication="64">
+            <name>Conditionals</name>
+            <repname>Conditional</repname>
+            <string size="32">
+                <name>Description</name>
+            </string>
+            <int size="1">
+                <name>Group Function</name>
+                <description>Blocked: not used. Consecutive conditionals set to Group, up to and including one set to Last, are one group.</description>
+                <default>0</default>
+                <map>
+                    <relation><property>0</property><value>Blocked</value></relation>
+                    <relation><property>1</property><value>Group</value></relation>
+                    <relation><property>2</property><value>Last (Single)</value></relation>
+                </map>
+            </int>
+            <group>
+                <name>Variable 1</name>
+                <int size="1">
+                    <name>Trigger</name>
+                    <default>0</default>
+                    <map>
+                        <relation><property>0</property><value>On Variable Change</value></relation>
+                        <relation><property>1</property><value>On Matching Event</value></relation>
+                        <relation><property>2</property><value>None</value></relation>
+                    </map>
+                </int>
+                <int size="1">
+                    <name>Source</name>
+                    <description>What sets this variable. The two events below are used only with the first choice.</description>
+                    <default>0</default>
+                    <map>
+                        <relation><property>0</property><value>The variable's own events</value></relation>
+                        <relation><property>1</property><value>Track Circuit 1</value></relation>
+                        <relation><property>2</property><value>Track Circuit 2</value></relation>
+                        <relation><property>3</property><value>Track Circuit 3</value></relation>
+                        <relation><property>4</property><value>Track Circuit 4</value></relation>
+                        <relation><property>5</property><value>Track Circuit 5</value></relation>
+                        <relation><property>6</property><value>Track Circuit 6</value></relation>
+                        <relation><property>7</property><value>Track Circuit 7</value></relation>
+                        <relation><property>8</property><value>Track Circuit 8</value></relation>
+                        <relation><property>33</property><value>Another conditional is true</value></relation>
+                        <relation><property>35</property><value>Startup is finished</value></relation>
+                    </map>
+                </int>
+                <int size="1">
+                    <name>Track Speed</name>
+                    <description>For a Track Circuit: true at this speed, false at any other.</description>
+                    <default>0</default>
+                    <map>
+                        <relation><property>0</property><value>Stop</value></relation>
+                        <relation><property>1</property><value>Restricting/Tumble Down</value></relation>
+                        <relation><property>2</property><value>Slow</value></relation>
+                        <relation><property>3</property><value>Medium</value></relation>
+                        <relation><property>4</property><value>Limited</value></relation>
+                        <relation><property>5</property><value>Approach</value></relation>
+                        <relation><property>6</property><value>Approach Medium</value></relation>
+                        <relation><property>7</property><value>Clear/Proceed</value></relation>
+                    </map>
+                </int>
+                <int size="1">
+                    <name>Number</name>
+                    <description>For Another conditional: which one, 1-64.</description>
+                    <min>0</min>
+                    <max>64</max>
+                    <default>0</default>
+                </int>
+                <eventid>
+                    <name>Event to set true</name>
+                </eventid>
+                <eventid>
+                    <name>Event to set false</name>
+                </eventid>
+            </group>
+            <int size="1">
+                <name>Logic Function</name>
+                <default>0</default>
+                <map>
+                    <relation><property>0</property><value>V1 AND V2</value></relation>
+                    <relation><property>1</property><value>V1 OR V2</value></relation>
+                    <relation><property>2</property><value>V1 XOR V2</value></relation>
+                    <relation><property>3</property><value>V1 AND V2 =&gt; change</value></relation>
+                    <relation><property>4</property><value>V1 OR V2 =&gt; change</value></relation>
+                    <relation><property>5</property><value>V1 AND then V2</value></relation>
+                    <relation><property>6</property><value>V1 only</value></relation>
+                    <relation><property>7</property><value>V2 only</value></relation>
+                    <relation><property>8</property><value>null =&gt; true</value></relation>
+                </map>
+            </int>
+            <group>
+                <name>Variable 2</name>
+                <int size="1">
+                    <name>Trigger</name>
+                    <default>0</default>
+                    <map>
+                        <relation><property>0</property><value>On Variable Change</value></relation>
+                        <relation><property>1</property><value>On Matching Event</value></relation>
+                        <relation><property>2</property><value>None</value></relation>
+                    </map>
+                </int>
+                <int size="1">
+                    <name>Source</name>
+                    <description>What sets this variable. The two events below are used only with the first choice.</description>
+                    <default>0</default>
+                    <map>
+                        <relation><property>0</property><value>The variable's own events</value></relation>
+                        <relation><property>1</property><value>Track Circuit 1</value></relation>
+                        <relation><property>2</property><value>Track Circuit 2</value></relation>
+                        <relation><property>3</property><value>Track Circuit 3</value></relation>
+                        <relation><property>4</property><value>Track Circuit 4</value></relation>
+                        <relation><property>5</property><value>Track Circuit 5</value></relation>
+                        <relation><property>6</property><value>Track Circuit 6</value></relation>
+                        <relation><property>7</property><value>Track Circuit 7</value></relation>
+                        <relation><property>8</property><value>Track Circuit 8</value></relation>
+                        <relation><property>33</property><value>Another conditional is true</value></relation>
+                        <relation><property>35</property><value>Startup is finished</value></relation>
+                    </map>
+                </int>
+                <int size="1">
+                    <name>Track Speed</name>
+                    <description>For a Track Circuit: true at this speed, false at any other.</description>
+                    <default>0</default>
+                    <map>
+                        <relation><property>0</property><value>Stop</value></relation>
+                        <relation><property>1</property><value>Restricting/Tumble Down</value></relation>
+                        <relation><property>2</property><value>Slow</value></relation>
+                        <relation><property>3</property><value>Medium</value></relation>
+                        <relation><property>4</property><value>Limited</value></relation>
+                        <relation><property>5</property><value>Approach</value></relation>
+                        <relation><property>6</property><value>Approach Medium</value></relation>
+                        <relation><property>7</property><value>Clear/Proceed</value></relation>
+                    </map>
+                </int>
+                <int size="1">
+                    <name>Number</name>
+                    <description>For Another conditional: which one, 1-64.</description>
+                    <min>0</min>
+                    <max>64</max>
+                    <default>0</default>
+                </int>
+                <eventid>
+                    <name>Event to set true</name>
+                </eventid>
+                <eventid>
+                    <name>Event to set false</name>
+                </eventid>
+            </group>
+            <int size="1">
+                <name>Action when True</name>
+                <default>0</default>
+                <map>
+                    <relation><property>0</property><value>Send then Exit Group</value></relation>
+                    <relation><property>1</property><value>Send then Evaluate Next</value></relation>
+                    <relation><property>2</property><value>Exit Group</value></relation>
+                    <relation><property>3</property><value>Evaluate Next</value></relation>
+                    <relation><property>4</property><value>Send then Send Next</value></relation>
+                </map>
+            </int>
+            <int size="1">
+                <name>Action when False</name>
+                <default>3</default>
+                <map>
+                    <relation><property>0</property><value>Send then Exit Group</value></relation>
+                    <relation><property>1</property><value>Send then Evaluate Next</value></relation>
+                    <relation><property>2</property><value>Exit Group</value></relation>
+                    <relation><property>3</property><value>Evaluate Next</value></relation>
+                    <relation><property>4</property><value>Send then Send Next</value></relation>
+                </map>
+            </int>
+            <group>
+                <name>Delay</name>
+                <description>For the actions below that are sent after a delay.</description>
+                <int size="2">
+                    <name>Time</name>
+                    <min>0</min>
+                    <max>60000</max>
+                    <default>0</default>
+                </int>
+                <int size="1">
+                    <name>Units</name>
+                    <default>0</default>
+                    <map>
+                        <relation><property>0</property><value>Milliseconds</value></relation>
+                        <relation><property>1</property><value>Seconds</value></relation>
+                        <relation><property>2</property><value>Minutes</value></relation>
+                    </map>
+                </int>
+                <int size="1">
+                    <name>Retriggerable</name>
+                    <description>Yes: triggered again while it runs, the delay starts over.</description>
+                    <default>0</default>
+                    <map>
+                        <relation><property>0</property><value>No</value></relation>
+                        <relation><property>1</property><value>Yes</value></relation>
+                    </map>
+                </int>
+            </group>
+            <group replication="4">
+                <name>Actions</name>
+                <repname>Action</repname>
+                <int size="1">
+                    <name>Send</name>
+                    <default>0</default>
+                    <map>
+                        <relation><property>0</property><value>None</value></relation>
+                        <relation><property>1</property><value>Immediately</value></relation>
+                        <relation><property>2</property><value>After delay</value></relation>
+                        <relation><property>3</property><value>Immediate if True</value></relation>
+                        <relation><property>4</property><value>Immediate if False</value></relation>
+                        <relation><property>5</property><value>Delayed if True</value></relation>
+                        <relation><property>6</property><value>Delayed if False</value></relation>
+                    </map>
+                </int>
+                <eventid>
+                    <name>Event</name>
+                </eventid>
+            </group>
+        </group>
+    </segment>
+    <segment origin="1048576" space="253">
+        <name>Live Status</name>
+        <description>What the logic is doing now. Read it again to see changes.</description>
+        <group>
+            <name>Engine</name>
+            <hints>
+                <readOnly/>
+            </hints>
+            <int size="1">
+                <name>State</name>
+                <map>
+                    <relation><property>0</property><value>Starting</value></relation>
+                    <relation><property>1</property><value>Asking the layout</value></relation>
+                    <relation><property>2</property><value>Running</value></relation>
+                    <relation><property>3</property><value>Stopped: the settings can't be used</value></relation>
+                </map>
+            </int>
+            <int size="1">
+                <name>Conditionals in use</name>
+            </int>
+            <int size="2">
+                <name>Events consumed</name>
+            </int>
+            <int size="2">
+                <name>Events produced</name>
+            </int>
+            <int size="2">
+                <name>Events that did not fit</name>
+                <description>The node can list 255 of each kind for the other nodes. One that does not fit still works, unless a gateway filters it out.</description>
+            </int>
+            <int size="2">
+                <name>Events lost</name>
+                <description>Too many came at once.</description>
+            </int>
+            <int size="1">
+                <name>Stopped by the chain limit</name>
+                <description>The last conditional that caused a loop, 0 for none.</description>
+            </int>
+            <int size="1">
+                <name>Paused by the rate limit</name>
+                <description>The last conditional that sent more than 50 times in a second, 0 for none.</description>
+            </int>
+            <int size="1" offset="2">
+                <name>Failed state saves</name>
+            </int>
+            <int size="1">
+                <name>Settings chip size in KB</name>
+            </int>
+            <eventid>
+                <name>Last event handled</name>
+            </eventid>
+        </group>
+        <group replication="64" offset="8">
+            <name>Conditionals</name>
+            <repname>Conditional</repname>
+            <hints>
+                <readOnly/>
+            </hints>
+            <int size="1">
+                <name>Variable 1</name>
+                <map>
+                    <relation><property>0</property><value>False</value></relation>
+                    <relation><property>1</property><value>True</value></relation>
+                    <relation><property>2</property><value>Unknown</value></relation>
+                </map>
+            </int>
+            <int size="1">
+                <name>Variable 2</name>
+                <map>
+                    <relation><property>0</property><value>False</value></relation>
+                    <relation><property>1</property><value>True</value></relation>
+                    <relation><property>2</property><value>Unknown</value></relation>
+                </map>
+            </int>
+            <int size="1">
+                <name>Value</name>
+                <map>
+                    <relation><property>0</property><value>False</value></relation>
+                    <relation><property>1</property><value>True</value></relation>
+                    <relation><property>2</property><value>Unknown</value></relation>
+                </map>
+            </int>
+            <int size="1">
+                <name>Outcome that stands</name>
+                <map>
+                    <relation><property>0</property><value>False</value></relation>
+                    <relation><property>1</property><value>True</value></relation>
+                    <relation><property>2</property><value>None</value></relation>
+                </map>
+            </int>
+            <int size="4">
+                <name>Delay left, in milliseconds</name>
+            </int>
+        </group>
+    </segment>
+</cdi>
