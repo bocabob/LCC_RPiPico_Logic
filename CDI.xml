@@ -231,6 +231,7 @@
                         <relation><property>33</property><value>Another conditional is true</value></relation>
                         <relation><property>34</property><value>A clock time</value></relation>
                         <relation><property>35</property><value>Startup is finished</value></relation>
+                        <relation><property>36</property><value>The track circuit in Number</value></relation>
                     </map>
                 </int>
                 <int size="1">
@@ -250,7 +251,7 @@
                 </int>
                 <int size="1">
                     <name>Number</name>
-                    <description>Which line (1-16), other conditional (1-64) or clock time (1-8).</description>
+                    <description>Which line (1-16), other conditional (1-64), clock time (1-8) or track circuit received (1-8).</description>
                     <min>0</min>
                     <max>64</max>
                     <default>0</default>
@@ -306,6 +307,7 @@
                         <relation><property>33</property><value>Another conditional is true</value></relation>
                         <relation><property>34</property><value>A clock time</value></relation>
                         <relation><property>35</property><value>Startup is finished</value></relation>
+                        <relation><property>36</property><value>The track circuit in Number</value></relation>
                     </map>
                 </int>
                 <int size="1">
@@ -325,7 +327,7 @@
                 </int>
                 <int size="1">
                     <name>Number</name>
-                    <description>Which line (1-16), other conditional (1-64) or clock time (1-8).</description>
+                    <description>Which line (1-16), other conditional (1-64), clock time (1-8) or track circuit received (1-8).</description>
                     <min>0</min>
                     <max>64</max>
                     <default>0</default>

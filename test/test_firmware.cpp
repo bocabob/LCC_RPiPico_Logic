@@ -21,8 +21,11 @@ extern "C" int putchar(int c);
 
 /* ------------------------------------------- what survives a power cut */
 
+/* The chip the build is for: a 24LC256, or a 24LC512 for a 64 KB build. */
+#define CHIP_PAGE (I2C_DEVICESIZE == 65536 ? 128 : 64)
+
 static struct {
-    uint8_t chip[32768], chipBefore[32768];
+    uint8_t chip[I2C_DEVICESIZE], chipBefore[I2C_DEVICESIZE];
     uint32_t chipSize;
     bool chipThere;
     int cycles;                         /* write cycles of the chip */
@@ -107,9 +110,9 @@ int TwoWire::endTransmission(bool)
     if (wireCount < 2) return 0;
     chipAddress = (wire[0] << 8 | wire[1]) % kept.chipSize;
     if (wireCount == 2) return 0;
-    const uint32_t page = chipAddress / 64 * 64;
+    const uint32_t page = chipAddress / CHIP_PAGE * CHIP_PAGE;
     if (kept.cyclesUntilPowerCut != 0)
-        for (int i = 2; i < wireCount; i++) kept.chip[page + (chipAddress - page + i - 2) % 64] = wire[i];
+        for (int i = 2; i < wireCount; i++) kept.chip[page + (chipAddress - page + i - 2) % CHIP_PAGE] = wire[i];
     if (kept.cyclesUntilPowerCut > 0) kept.cyclesUntilPowerCut--;
     kept.cycles++;
     chipBusyUntil = timeUs + 3500;
@@ -377,7 +380,7 @@ static void powerCut(void)
 static void newTest(const char *name, uint8_t chipFill)
 {
     kept.testName = name;
-    kept.chipSize = 32768;
+    kept.chipSize = I2C_DEVICESIZE;
     kept.chipThere = true;
     kept.buttonsHeld = false;
     memset(kept.pinDrivenLow, 0, sizeof kept.pinDrivenLow);
@@ -498,20 +501,21 @@ static void testNewNode(void)
 {
     newTest("A new node", 0xFF);
     checkNumber("marker", NodeIdentity_read_eeprom_version(), EEPROM_VERSION);
-    checkNumber("the last byte is as it was", kept.chip[32767], 0xFF);
+    checkNumber("the last byte is as it was", kept.chip[I2C_DEVICESIZE - 1], 0xFF);
     wait(2000);
     check("login", "INIT");
     checkNumber("starts by asking", status(0), 1);
     wait(2000);
     checkNumber("running", status(0), 2);
-    checkNumber("chip", status(15), 32);
+    checkNumber("chip", status(15), I2C_DEVICESIZE / 1024);
     check("nothing on the bus", "");
 
     checkNumber("name", (unsigned long)readSpace253(0, 64), 64);
     checkNumber("name", memcmp(datagram + 6, "Southern Piedmont", 18), 0);
     checkNumber("the end of the settings", (unsigned long)readSpace253(sizeof(LogicSettings) - 8, 8), 8);
+    checkNumber("the last action", (unsigned long)readSpace253(AT(conditional[LOGIC_NODE_CONDITIONALS - 1].action[3].event), 8), 8);
     appendEvent(datagram + 6);
-    check("the last action's event", "#11FF");
+    check("the last action's event", LOGIC_NODE_CONDITIONALS == 128 ? "#13FF" : "#11FF");
 
     checkNumber("past the settings", readSpace253(sizeof(LogicSettings) - 4, 8) == -1, 1);
     checkNumber("the saved states", readSpace253(LOGIC_RECORDS_ADDRESS, 8) == -1, 1);
@@ -612,6 +616,30 @@ static void testCircuit(void)
     report("RX+4", "");
     wait(1000);
     check("false sends nothing", "");
+}
+
+/* The far end of the settings: the last conditional, watching the last track circuit received. */
+static void testLastOnes(void)
+{
+    newTest("The last conditional and track circuit", 0xFF);
+    wait(6000);
+    check("login", "INIT");
+    const int last = LOGIC_NODE_CONDITIONALS - 1;
+    writeEvent(AT(circuitReceived[LOGIC_NODE_CIRCUITS - 1].link), "RZ");
+    writeByte(AT(conditional[last].variable1.source), LOGIC_SOURCE_CIRCUIT);
+    writeByte(AT(conditional[last].variable1.number), LOGIC_NODE_CIRCUITS);
+    writeByte(AT(conditional[last].variable1.speed), 6);
+    writeByte(AT(conditional[last].function), LOGIC_V1_ONLY);
+    writeByte(AT(conditional[last].action[0].send), LOGIC_IMMEDIATELY);
+    writeByte(AT(conditional[last].group), LOGIC_GROUP_LAST);
+    wait(3200);
+    check("3 seconds after the last write", LOGIC_NODE_CONDITIONALS == 128 ? "+[RZ+7] *#13FC" : "+[RZ+7] *#11FC");
+    report("RZ+6", LOGIC_NODE_CONDITIONALS == 128 ? "#13FC" : "#11FC");
+    checkNumber("its status", status(LOGIC_STATUS_HEADER + last * 8), LOGIC_TRUE);
+    wait(15000);
+    powerCut();
+    wait(5000);
+    checkNumber("after a power cut", status(LOGIC_STATUS_HEADER + last * 8), LOGIC_TRUE);
 }
 
 /* Parts B, C and D of the README's bench test, setting for setting. Change both together. */
@@ -836,13 +864,13 @@ static void testChips(void)
     wait(1000);
     check("its settings are not used", "INIT");
 
-    newTest("A 32 KB chip with equal bytes", 0x00);
+    newTest("A chip with equal bytes", 0x00);
     wait(1000);
     checkNumber("asking", status(0), 1);
-    checkNumber("the last byte is as it was", kept.chip[32767], 0x00);
+    checkNumber("the last byte is as it was", kept.chip[I2C_DEVICESIZE - 1], 0x00);
 
-    kept.testName = "A 16 KB chip";
-    kept.chipSize = 16384;
+    kept.testName = "A chip half the size";
+    kept.chipSize = I2C_DEVICESIZE / 2;
     memcpy(kept.chipBefore, kept.chip, sizeof kept.chip);
     powerCut();
     wait(5000);
@@ -871,6 +899,7 @@ extern "C" int main(void)
     testNewNode();
     testMast();
     testCircuit();
+    testLastOnes();
     testBench();
     testLinesAndClock();
     testResets();

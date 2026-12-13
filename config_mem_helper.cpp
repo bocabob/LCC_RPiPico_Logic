@@ -8,13 +8,18 @@
 #include "config_mem_helper.h"
 #include "BoardSettings.h"
 #include "callbacks.h"
+#if I2C_DEVICESIZE == 65536
+#include "cdi_layout_64kb.h"
+#else
 #include "cdi_layout.h"
+#endif
 #include "logic_node.h"
 #include "node_watchdog.h"
 #include "src/pico/rpi_pico_drivers.h"
 
-// logic_settings.h against CDI.xml (LCC_NODE_STANDARD.md §7). cdi_layout.h is generated from CDI.xml. The
-// end of the space can't be used for this here: the live status, the CDI's last segment, is not a setting.
+// logic_settings.h against CDI.xml, or CDI_64KB.xml on a 64 KB chip (LCC_NODE_STANDARD.md §7). cdi_layout.h
+// and cdi_layout_64kb.h are generated from them. The end of the space can't be used for this here: the live
+// status, the CDI's last segment, is not a setting.
 #define _STARTS(member, ADDR) \
   static_assert(offsetof(config_mem_t, member) == ADDR, #member ": where CDI.xml puts it (cdi_layout.h)")
 #define _ENDS(next, END) \
@@ -29,7 +34,11 @@ _STARTS(waitSeconds, CDI_LOGIC_SETTINGS_WAIT_FOR_ANSWERS_ADDR);
 _STARTS(clock, CDI_LOGIC_SETTINGS_CLOCK_ADDR);
 _ENDS(spare1, CDI_LOGIC_SETTINGS_END);
 _STARTS(circuitReceived, CDI_TRACK_CIRCUITS_RECEIVED_ADDR);
+#if LOGIC_NODE_CIRCUITS == 8
 _ENDS(circuitSent, CDI_TRACK_CIRCUITS_RECEIVED_END);
+#else
+static_assert(sizeof(config_mem_t) == CDI_TRACK_CIRCUITS_RECEIVED_END, "CDI_64KB.xml's track circuits end where config_mem_t does");
+#endif
 _STARTS(circuitSent, CDI_TRACK_CIRCUITS_SENT_ADDR);
 _ENDS(clockTime, CDI_TRACK_CIRCUITS_SENT_END);
 _STARTS(clockTime, CDI_CLOCK_TIMES_ADDR);
@@ -39,7 +48,11 @@ _STARTS(line, CDI_LINES_ADDR);
 _STARTS(line[0].onEvent, CDI_LINES_ADDR + 24);
 _ENDS(spare2, CDI_LINES_END);
 _STARTS(conditional, CDI_CONDITIONALS_ADDR);
+#if LOGIC_NODE_CIRCUITS == 8
 static_assert(sizeof(config_mem_t) == CDI_CONDITIONALS_END, "CDI.xml's conditionals end where config_mem_t does");
+#else
+_ENDS(circuitReceived, CDI_CONDITIONALS_END);
+#endif
 static_assert(LOGIC_STATUS_ADDRESS == CDI_LIVE_STATUS_ADDR && LOGIC_STATUS_ADDRESS + LOGIC_STATUS_HEADER == CDI_LIVE_STATUS_CONDITIONALS_ADDR
               && LOGIC_STATUS_ADDRESS + LOGIC_STATUS_BYTES == CDI_LIVE_STATUS_END
               && LOGIC_STATUS_ADDRESS + 24 == CDI_LIVE_STATUS_LINES_ADDR && LOGIC_STATUS_ADDRESS + 40 == CDI_LIVE_STATUS_CLOCK_TIMES_ADDR,

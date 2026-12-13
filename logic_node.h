@@ -21,7 +21,6 @@ extern "C" {
 #endif
 
 #define LOGIC_NODE_EVENTS 255           /* of each kind; the library's list counter is 8 bits (9) */
-#define LOGIC_PAGE_BYTES 64             /* the states are saved one page of the chip at a time */
 
 #define LOGIC_SETTLE_MS 3000            /* settings take effect this long after the last write (7.5) */
 #define LOGIC_MESSAGE_GAP_MS 10         /* between questions at startup, and between announcements */
@@ -84,7 +83,7 @@ struct LogicNode {
     /* To read. */
     LogicEngine engine;
     LogicEventList consumed, produced;
-    uint64_t circuit[LOGIC_TRACK_CIRCUITS];     /* consumed too, as ranges of eight events */
+    uint64_t circuit[LOGIC_NODE_CIRCUITS];      /* consumed too, as ranges of eight events */
     uint8_t circuitCount;
     LogicLine line[LOGIC_NODE_LINES];
     bool clockKnown;                    /* the fast clock, from LogicNode_clock() */
@@ -100,7 +99,7 @@ struct LogicNode {
     const LogicNodeHooks *hooks;
     uint8_t chipKb;
     LogicEventList previous;
-    bool circuitIsNew[LOGIC_TRACK_CIRCUITS];
+    bool circuitIsNew[LOGIC_NODE_CIRCUITS];
     uint8_t variableAt[LOGIC_NODE_CONDITIONALS][2][2];  /* where each setting's event is in the lists */
     uint8_t actionAt[LOGIC_NODE_CONDITIONALS][4];
     uint8_t lineAt[LOGIC_NODE_LINES][2];        /* its Off and On events: consumed by an output, produced by an input */

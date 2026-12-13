@@ -227,7 +227,7 @@ static void newTest(const char *name)
 
 static void boot(void)
 {
-    LogicNode_init(&node, &settings, chip, 32, &hooks);
+    LogicNode_init(&node, &settings, chip, I2C_DEVICESIZE / 1024, &hooks);
     LogicNode_online(&node, now);
     LogicNode_run(&node, now);
 }
@@ -274,6 +274,8 @@ static void play(const char *script)
     }
 }
 
+static unsigned long statusNumber(uint32_t offset, int count);
+
 static uint8_t stateOf(const LogicEventList *list, const char *name)
 {
     for (int i = 0; i < list->count; i++)
@@ -298,13 +300,19 @@ static void testDefaults(void)
     checkNumber("line 1 On", eventAt(1168 + 24) == base + 0x0100, 1);
     checkNumber("line 16 Off", eventAt(1168 + 15 * 40 + 32) == base + 0x011F, 1);
     checkNumber("circuit 8 Clear", eventAt(336 + 7 * 80 + 16 + 56) == base + 0x023F, 1);
-    checkNumber("circuit 1 Link is blank", eventAt(144 + 16) == 0, 1);
+    checkNumber("circuit 1 Link is blank", eventAt(offsetof(LogicSettings, circuitReceived) + 16) == 0, 1);
     checkNumber("conditional 1, V1 true", eventAt(2048 + 37) == base + 0x1000, 1);
     checkNumber("conditional 1, V2 false", eventAt(2048 + 66) == base + 0x1003, 1);
     checkNumber("conditional 64, action 4", eventAt(2048 + 63 * 116 + 108) == base + 0x1000 + 63 * 8 + 7, 1);
     checkNumber("At Startup", settings.atStartup, 1);
     checkNumber("wait", settings.waitSeconds, 3);
     checkNumber("Action when False", settings.conditional[63].whenFalse, LOGIC_EVALUATE);
+#if I2C_DEVICESIZE == 65536
+    checkNumber("conditional 128, action 4", eventAt(2048 + 127 * 116 + 108) == base + 0x1000 + 127 * 8 + 7, 1);
+    checkNumber("track circuits received after the conditionals", offsetof(LogicSettings, circuitReceived), 16896);
+    checkNumber("circuit 64 Link is blank", eventAt(16896 + 63 * 24 + 16) == 0, 1);
+    checkNumber("where 32 KB has them, nothing", eventAt(144 + 16) == 0, 1);
+#endif
 
     boot();
     checkNumber("consumed", node.consumed.count, 0);
@@ -442,6 +450,19 @@ static void testCircuits(void)
     checkNumber("TX+4", stateOf(&node.consumed, "TX+4"), LOGIC_TRUE);
     checkNumber("TX+3", stateOf(&node.consumed, "TX+3"), LOGIC_FALSE);
     play("RX+5: RX+7: RX+5:APPR");
+
+    newTest("The last track circuit, by Number");
+    putEvent(settings.circuitReceived[LOGIC_NODE_CIRCUITS - 1].link, eventId("RZ"));
+    ADD(.v1 = { .source = LOGIC_SOURCE_CIRCUIT, .number = LOGIC_NODE_CIRCUITS, .speed = 2 }, SEND(NOW("SLOW")));
+    ADD(.v1 = { .source = LOGIC_SOURCE_CIRCUIT, .number = LOGIC_NODE_CIRCUITS + 1 }, SEND(NOW("NEVER")));
+    boot();
+    checkNumber("one range", node.circuitCount, 1);
+    play("RZ+2:SLOW RZ+0: RZ+2:SLOW");
+    wait(now + 5000);
+    powerCut();
+    checkNumber("its speed is remembered", node.engine.speed[LOGIC_NODE_CIRCUITS - 1], 2);
+    checkNumber("and V1 with it", LogicEngine_status(&node.engine, 0).variable1, LOGIC_TRUE);
+    play("RZ+2: RZ+3: RZ+2:SLOW");
 
     newTest("A new Link is announced");
     boot();
@@ -660,6 +681,33 @@ static void setLine(int number, int function, int time, const char *on, const ch
     putEvent(settings.line[number - 1].offEvent, eventId(off));
 }
 
+/* The whole saved record: every track circuit's speed and an output that holds, through a power cut. */
+static void testWholeRecord(void)
+{
+    newTest("Every track circuit and an output, through a power cut");
+    char name[LOGIC_NODE_CIRCUITS][6];
+    for (int c = 0; c < LOGIC_NODE_CIRCUITS; c++) {
+        memcpy(name[c], (char[]){ 'R', (char)('A' + c / 8), (char)('0' + c % 8), '+', (char)('0' + (c + 3) % 8), 0 }, 6);
+        putEvent(settings.circuitReceived[c].link, eventId(name[c]) - (uint64_t)((c + 3) % 8));
+    }
+    setLine(16, LOGIC_LINE_OUTPUT_HIGH, 0, "Out16", "out16");
+    boot();
+    checkNumber("a range each", node.circuitCount, LOGIC_NODE_CIRCUITS);
+    checkNumber("events consumed", statusNumber(2, 2), 8 * LOGIC_NODE_CIRCUITS + 2);
+    for (int c = 0; c < LOGIC_NODE_CIRCUITS; c++) {
+        LogicNode_event(&node, eventId(name[c]));
+        wait(now + STEP_MS);
+    }
+    LogicNode_event(&node, eventId("Out16"));
+    wait(now + 15000);
+    checkNumber("line 16 on", pinLevel[15], 1);
+    powerCut();
+    int right = 0;
+    for (int c = 0; c < LOGIC_NODE_CIRCUITS; c++) right += node.engine.speed[c] == (c + 3) % 8;
+    checkNumber("every speed is remembered", right, LOGIC_NODE_CIRCUITS);
+    checkNumber("line 16 still on", pinLevel[15], 1);
+}
+
 #define LINE(n) .v1 = { .source = LOGIC_SOURCE_LINE, .number = (n) }
 #define CLOCK_TIME(n) .v1 = { .source = LOGIC_SOURCE_CLOCK_TIME, .number = (n) }
 #define IF_TRUE(name) { LOGIC_IMMEDIATE_IF_TRUE, name }
@@ -839,6 +887,16 @@ static void testLimits(void)
     checkNumber("produced", node.produced.count, 255);
     checkNumber("one of each did not fit", statusNumber(6, 2), 2);
     play("E772:E774,E775,E776,E777 E000:E004,E005,E006,E007");
+
+    newTest("The last conditional");
+    used = LOGIC_NODE_CONDITIONALS - 1;
+    ADD(.v1 = { .source = LOGIC_SOURCE_CONDITIONAL, .number = LOGIC_NODE_CONDITIONALS - 1 }, SEND(NOW("LAST")));
+    used = LOGIC_NODE_CONDITIONALS - 2;
+    ADD(.v1 = { "A", "a" });
+    boot();
+    play("A:LAST a: A:LAST");
+    checkNumber("in use", statusNumber(1, 1), 2);
+    checkNumber("its status", statusNumber(LOGIC_STATUS_BYTES - 8, 4), 0x01020101);
 }
 
 int main(void)
@@ -852,6 +910,7 @@ int main(void)
     testSaving();
     testStatus();
     testLines();
+    testWholeRecord();
     testClockTimes();
     testLimits();
 

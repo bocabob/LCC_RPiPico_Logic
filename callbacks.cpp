@@ -131,7 +131,7 @@ static void _publish(const LogicNode *logic) {
 
   static_assert(USER_DEFINED_CONSUMER_COUNT >= LOGIC_NODE_EVENTS && USER_DEFINED_PRODUCER_COUNT >= LOGIC_NODE_EVENTS,
                 "the library's lists hold the logic's (openlcb_user_config.h)");
-  static_assert(USER_DEFINED_CONSUMER_RANGE_COUNT >= LOGIC_TRACK_CIRCUITS + 2, "one range for each track circuit, two for the clock");
+  static_assert(USER_DEFINED_CONSUMER_RANGE_COUNT >= LOGIC_NODE_CIRCUITS + 2, "one range for each track circuit, two for the clock");
   static_assert(USER_DEFINED_PRODUCER_RANGE_COUNT >= 2, "two for the clock");
 
   openlcb_node_t *node = OpenLcbUserConfig_node_id;

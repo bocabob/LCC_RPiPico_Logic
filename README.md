@@ -3,12 +3,14 @@
 An OpenLCB (LCC) node that holds a layout's logic. It listens to events on the LCC bus and answers
 with other events: a signal aspect from block detectors, a crossing gate from an approach detector,
 a route from one button. It uses the conditionals that Tower LCC and Signal LCC users already know,
-64 of them in one node, set up from JMRI.
+64 of them in one node, or 128 with a 64 KB settings chip, set up from JMRI.
 
 **Status (2026-12-13):** parts A to E of the [Bench test](#bench-test) passed on one board: a signal mast
 and a crossing gate set up and run from JMRI, their states after a power cut, the buttons, the watchdog and
-the upgrade over LCC. Phase L3 has begun: the 16 lines and clock times are written and pass on a PC, but
-parts F and G, which try them on a board, have not been run.
+the upgrade over LCC. Phase L3 has begun: the 16 lines, clock times and a converter for Tower LCC and Signal
+LCC-32H conditionals are written and pass on a PC, and so is a build for a 64 KB settings chip with 128
+conditionals. Parts F and G, which try lines and clock times on a board, have not been run, no converted file has
+been restored onto a node yet, and the 64 KB build hasn't run on a board.
 
 What it does exactly is in
 [`logic_node_spec.md`](../LCC_RPiPico_Common/logic_node_spec.md) in `LCC_RPiPico_Common`, the folder that
@@ -42,19 +44,21 @@ risk.
 
 ## What it does
 
-- **64 conditionals.** Each has two variables set by events, a function that combines them, a delay and
-  four actions that send events. Consecutive conditionals can form a group, such as a signal mast.
-- **Track circuits** that work with Signal LCC nodes: eight received, eight sent.
+- **64 conditionals, or 128** with a 64 KB settings chip ([below](#a-64-kb-settings-chip)). Each has two variables
+  set by events, a function that combines them, a delay and four actions that send events. Consecutive
+  conditionals can form a group, such as a signal mast.
+- **Track circuits** that work with Signal LCC nodes: eight received, or 64 with a 64 KB chip, and eight sent.
 - **16 lines** on the board's IO1 and IO2 connectors, each an input or an output with its own On and Off
   events. Inputs are debounced; outputs can hold or pulse.
 - **Clock times:** spans of time on an LCC fast clock, such as 22:00 until 06:00.
 - **A variable can also watch** a line, a clock time, another conditional, or the end of startup.
+- **Conditionals from Tower LCC and Signal LCC-32H nodes** can be moved here from JMRI backups, with a tool that
+  translates them ([below](#moving-conditionals-from-tower-lcc-and-signal-lcc-32h-nodes)).
 - **States survive a power cut,** and at startup the node asks the layout what changed meanwhile.
 - **Live status in JMRI:** every variable, result and running delay.
 - **Event loops are stopped** instead of flooding the bus, and the status page names the conditional.
 
-**Not yet:** track circuits tried with a real Signal LCC-32H, and a converter that gathers other nodes'
-conditionals into one file to restore here (phase L3). Masts on NeoPixel strings come in phase L4.
+**Not yet:** track circuits tried with a real Signal LCC-32H (phase L3). Masts on NeoPixel strings come in phase L4.
 
 ---
 
@@ -65,7 +69,7 @@ A v3.x Node board with a Pico 2. No breakout board.
 | Part | Details |
 |---|---|
 | CAN controller | MCP2517/2518FD on SPI0 (gp0–4) |
-| Settings chip | 24LC256 (32 KB) on I2C1 (gp6/7), address `0x50`, at 400 kHz |
+| Settings chip | 24LC256 (32 KB), or 24LC512 (64 KB) for 128 conditionals; on I2C1 (gp6/7), address `0x50`, at 400 kHz |
 | Lines 1–8 | IO1 pins 1–4 and 7–10 (gp8–15). Pin 5 is ground, pin 6 the jumper-selected 3.3 V or 5 V |
 | Lines 9–16 | IO2 pins 1–4 and 7–10 (gp16–22, gp5) |
 | Blue and Gold buttons | gp5 and gp28: factory reset, held together at power-up. Line 16 shares the Blue button's pin |
@@ -74,8 +78,25 @@ The lines are 3.3 V Pico pins good for a few milliamps: an LED with a 1 kΩ resi
 lamps and motors need a driver board. Don't put 5 V on an input. An input set to "on when high" has no
 pull-down, so whatever drives it must drive it both ways.
 
-The node checks the settings chip at every start. If it doesn't answer or isn't 32 KB, the logic
-stays stopped, and the console and the status page say so.
+The node checks the settings chip at every start. If it doesn't answer or is smaller than the build expects,
+the logic stays stopped, and the console and the status page say so.
+
+### A 64 KB settings chip
+
+A 24LC512 holds 128 conditionals and 64 received track circuits. Order the narrow package, Microchip's `/SN`.
+To change a node over:
+
+1. In JMRI, open the node's configuration and press **Backup...**.
+2. Fit the 24LC512 in IC5.
+3. In [`BoardSettings.h`](BoardSettings.h), put `//` in front of `#define I2C_DEVICESIZE 32768` and take it off
+   `#define I2C_DEVICESIZE 65536`. Build and upload.
+4. Give the node its ID again with the `N` and `Y` serial commands: a new chip has none.
+5. **Clear JMRI's CDI cache,** or JMRI shows the 32 KB layout and writes the track circuits to the wrong place.
+6. Open the configuration, press **Restore...** and choose the file from step 1, then **Save Changes**. Every
+   setting has the same name in both builds, so all of them are found. The event IDs stay the same.
+
+The track circuits received are 1 to 8 with Sources 1 to 8, as on a Tower LCC. Any of the 64 can be watched with
+Source "The track circuit in Number" and its number in **Number**.
 
 ---
 
@@ -127,6 +148,42 @@ Block B is right behind the signal, block C is the next one. One group of three:
 | Conditional 1 | Group | B occupied / B clear | V1 only | Red |
 | Conditional 2 | Group | C occupied / C clear | V1 only | Yellow |
 | Conditional 3 | Last (Single) | | null => true | Green |
+
+---
+
+## Moving conditionals from Tower LCC and Signal LCC-32H nodes
+
+[`tools/gather_conditionals.py`](tools/gather_conditionals.py) gathers the conditionals of RR-CirKits nodes into one
+file to restore onto this node. It reads Tower LCC (software rev-C7e1) and Signal LCC-32H (rev-C1c). The 32H keeps
+driving its masts: the conditionals here send it the same events its own conditionals did.
+
+1. In JMRI, open each node's configuration and press **Backup...**. Put the files in one folder, such as
+   `layout_configs` here, which git ignores. Back up the other nodes too: the tool uses them to check events.
+2. Choose which nodes' conditionals to move, and run:
+   ```
+   py -3 tools/gather_conditionals.py layout_configs/config.02.01.57.00.03.07-*.txt --also layout_configs/config.*.txt
+   ```
+   The first files are converted, and those after `--also` are only read. It writes to `layout_configs/converted`.
+   For a node with a [64 KB chip](#a-64-kb-settings-chip), add `--chip 64`. When things don't fit 32 KB but would
+   fit 64 KB, the tool says so.
+3. Read `report.md`: what went where, and **Events to check**, which lists events that the moved conditionals
+   send or watch and no other node in the backups uses. That can be JMRI, or a mistake that was already there.
+4. Open this node's configuration, press **Restore...**, choose `logic_node_restore.txt`, then **Save Changes**. It
+   replaces **every** conditional and every received track circuit on this node.
+5. Right away, do the same on each old node with its `block.<node ID>.<name>.txt`. It blocks the conditionals that
+   moved, so that two nodes don't both act. To undo, restore that node's own backup.
+
+Settings are translated by what they mean: the three kinds of node number some choices differently, such as "V1
+Only" and "Last (Single)". The tool stops, and writes no restore file, for anything this node can't do the same
+way: "AND with Next" or "OR with Next", an action that sends a track speed, a value it doesn't know, or more than
+this node's 64 conditionals and 8 received track circuits (128 and 64 with `--chip 64`).
+
+A few things are changed on the way, and the report says each time:
+- Blocked conditionals are left out; groups stay together.
+- A node's last group without a Last (Single) becomes Last here, so that the next node's group doesn't join it.
+- A variable that its Logic Operation ignores, and that watches a track circuit, gets no events, so that it takes
+  no track circuit.
+- Track circuits that several nodes watch with the same Link become one.
 
 ---
 
@@ -257,13 +314,14 @@ OpenLcbCLib is included in `src/openlcb/` and `src/drivers/canbus/`, upstream `7
 py -3 test/run_tests.py
 ```
 
-It takes about two minutes and needs no board. It checks that copied and generated files are up to date, then
-runs two sets of tests:
+It takes about four minutes and needs no board. It checks that copied and generated files are up to date, then
+runs three sets of tests. The first two run twice, built for a 32 KB and for a 64 KB chip:
 - [`test_logic_node.c`](test/test_logic_node.c): the logic around the engine, such as startup, saved states
   and power cuts in the middle of a save.
 - [`test_firmware.cpp`](test/test_firmware.cpp): the whole firmware with the LCC library, on a simulated CAN bus,
   settings chip, clock and pins. It logs in, is set up as JMRI would do it, runs parts B to D of the bench
   test, and tries lines and a fast clock.
+- [`test_gather_conditionals.py`](test/test_gather_conditionals.py): the converter, on small backups of each kind.
 
 The engine's own tests are in `LCC_RPiPico_Common/logic_engine/test`.
 

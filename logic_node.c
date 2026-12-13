@@ -276,8 +276,8 @@ static void readClock(LogicNode *node)
 
 static void listConsumed(LogicNode *node)
 {
-    uint64_t circuitBefore[LOGIC_TRACK_CIRCUITS];
-    bool wasNew[LOGIC_TRACK_CIRCUITS];
+    uint64_t circuitBefore[LOGIC_NODE_CIRCUITS];
+    bool wasNew[LOGIC_NODE_CIRCUITS];
     const uint8_t countBefore = node->circuitCount;
 
     memcpy(circuitBefore, node->circuit, sizeof circuitBefore);
@@ -286,7 +286,7 @@ static void listConsumed(LogicNode *node)
     node->consumed.count = 0;
     node->circuitCount = 0;
 
-    for (int c = 0; c < LOGIC_TRACK_CIRCUITS; c++)
+    for (int c = 0; c < LOGIC_NODE_CIRCUITS; c++)
         if (node->engine.link[c]) listCircuit(node, node->engine.link[c]);
     for (int i = 0; i < LOGIC_NODE_CONDITIONALS; i++) {
         const LogicConditional *conditional = &node->engine.conditional[i];
@@ -348,7 +348,7 @@ static void updateStates(LogicNode *node)
     memset(node->consumed.state, LOGIC_NONE, sizeof node->consumed.state);
     memset(node->produced.state, LOGIC_NONE, sizeof node->produced.state);
 
-    for (int c = 0; c < LOGIC_TRACK_CIRCUITS; c++) {
+    for (int c = 0; c < LOGIC_NODE_CIRCUITS; c++) {
         const uint64_t link = node->engine.link[c];
         if (link % 8 == 0 || node->engine.speed[c] >= 8) continue;
         for (int speed = 0; speed < 8; speed++)
@@ -379,7 +379,7 @@ static void updateStates(LogicNode *node)
 
 static void applySettings(LogicNode *node)
 {
-    for (uint8_t c = 0; c < LOGIC_TRACK_CIRCUITS; c++)
+    for (uint8_t c = 0; c < LOGIC_NODE_CIRCUITS; c++)
         LogicEngine_setTrackCircuit(&node->engine, c, getNumber(node->settings->circuitReceived[c].link, 8));
     for (uint8_t i = 0; i < LOGIC_NODE_CONDITIONALS; i++)
         LogicEngine_loadConditional(&node->engine, i, (const uint8_t *)&node->settings->conditional[i]);
@@ -405,10 +405,11 @@ void LogicNode_settingsDone(LogicNode *node)
 /* --------------------------------------------------- saved states (8.3) */
 
 /* A record is a sequence number, the engine's states, the outputs that hold and are on (one bit each),
-   14 spare bytes and a CRC of all of it. */
+   spare bytes and a CRC of all of it. */
 #define STATES_AT 4
-#define OUTPUTS_AT (STATES_AT + LOGIC_STATES_BYTES)
+#define OUTPUTS_AT (STATES_AT + LOGIC_STATES_BYTES(LOGIC_NODE_CIRCUITS))
 #define CRC_AT (LOGIC_RECORD_BYTES - 4)
+static_assert(OUTPUTS_AT + 2 <= CRC_AT, "a record holds the states");
 
 static uint32_t crc32(const uint8_t *bytes, int count)
 {
@@ -513,7 +514,7 @@ void LogicNode_init(LogicNode *node, const LogicSettings *settings, const uint8_
     node->settings = settings;
     node->hooks = hooks;
     node->chipKb = chipKb;
-    LogicEngine_init(&node->engine, LOGIC_NODE_CONDITIONALS, sendReport, node);
+    LogicEngine_init(&node->engine, LOGIC_NODE_CONDITIONALS, LOGIC_NODE_CIRCUITS, sendReport, node);
     node->stopped = records == NULL;
     if (node->stopped) return;
     applySettings(node);

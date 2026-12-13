@@ -6,6 +6,10 @@
  *
  * Numbers of more than one byte are stored high byte first, as LCC does, so they are byte arrays
  * here. Plain C with no Arduino or LCC includes: logic_node.c and its PC tests use it too.
+ *
+ * There are two layouts, one for each chip size (8.1). BoardSettings.h's I2C_DEVICESIZE chooses:
+ * 32768 for a 24LC256 or MB85RC256V, 65536 for a 24LC512 or MB85RC512T. CDI.xml is the 32 KB
+ * layout and CDI_64KB.xml the 64 KB one.
  */
 #ifndef LOGIC_SETTINGS_H
 #define LOGIC_SETTINGS_H
@@ -14,7 +18,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define LOGIC_NODE_CONDITIONALS 64      /* what a 32 KB chip holds (7.1) */
+#include "BoardSettings.h"              /* I2C_DEVICESIZE */
+
+#if I2C_DEVICESIZE == 65536
+#define LOGIC_NODE_CONDITIONALS 128
+#define LOGIC_NODE_CIRCUITS 64          /* track circuits received */
+#elif I2C_DEVICESIZE == 32768
+#define LOGIC_NODE_CONDITIONALS 64
+#define LOGIC_NODE_CIRCUITS 8
+#else
+#error "The Logic node needs a 32 KB or 64 KB settings chip: set I2C_DEVICESIZE in BoardSettings.h"
+#endif
 
 typedef struct {
     uint8_t trigger, source, speed, number;
@@ -38,6 +52,11 @@ typedef struct {
 } LogicStoredConditional;
 
 typedef struct {
+    char description[16];
+    uint8_t link[8];                    /* the sending circuit's Stop event */
+} LogicStoredCircuit;
+
+typedef struct {
     char name[63], description[64];
     uint8_t resetControl;
 
@@ -45,10 +64,11 @@ typedef struct {
     uint8_t clock;                      /* 0 none, 1 default fast clock, 2 real time, 3 and 4 alternates */
     uint8_t spare1[13];
 
-    struct {
-        char description[16];
-        uint8_t link[8];
-    } circuitReceived[8];
+#if LOGIC_NODE_CIRCUITS == 8
+    LogicStoredCircuit circuitReceived[8];
+#else
+    uint8_t unused[192];                /* where a 32 KB chip has its track circuits received */
+#endif
     struct {
         char description[16];
         uint8_t event[8][8];            /* one for each speed */
@@ -67,23 +87,43 @@ typedef struct {
 
     uint8_t spare2[240];
     LogicStoredConditional conditional[LOGIC_NODE_CONDITIONALS];
+#if LOGIC_NODE_CIRCUITS == 64
+    LogicStoredCircuit circuitReceived[64];
+#endif
 } LogicSettings;
 
 /* The map of 7.1. Nothing here may move once a node is in use. */
 static_assert(offsetof(LogicSettings, resetControl) == 127, "Reset Control");
 static_assert(offsetof(LogicSettings, atStartup) == 128, "logic settings");
-static_assert(offsetof(LogicSettings, circuitReceived) == 144, "track circuits received");
 static_assert(offsetof(LogicSettings, circuitSent) == 336, "track circuits sent");
 static_assert(offsetof(LogicSettings, clockTime) == 976, "clock times");
 static_assert(offsetof(LogicSettings, line) == 1168, "lines");
 static_assert(offsetof(LogicSettings, conditional) == 2048, "conditionals");
 static_assert(sizeof(LogicStoredConditional) == 116, "one conditional");
+static_assert(sizeof(LogicStoredCircuit) == 24, "one track circuit received");
+#if LOGIC_NODE_CIRCUITS == 8
+static_assert(offsetof(LogicSettings, circuitReceived) == 144, "track circuits received");
 static_assert(sizeof(LogicSettings) == 9472, "the end of the settings");
+#else
+static_assert(offsetof(LogicSettings, circuitReceived) == 16896, "track circuits received");
+static_assert(sizeof(LogicSettings) == 18432, "the end of the settings");
+#endif
 
-/* The four saved state records (8.3), on the chip but not in CDI.xml. */
-#define LOGIC_RECORDS_ADDRESS 32128
+/*
+ * The four saved state records (8.3), on the chip but not in the CDI. One is written a page at a
+ * time: the chip's page, 64 bytes on a 24LC256 and 128 on a 24LC512. A record is a whole number of
+ * pages and starts on one, so no page is shared by two records.
+ */
 #define LOGIC_RECORDS 4
+#if LOGIC_NODE_CIRCUITS == 8
+#define LOGIC_RECORDS_ADDRESS 32128
 #define LOGIC_RECORD_BYTES 128
+#define LOGIC_PAGE_BYTES 64
+#else
+#define LOGIC_RECORDS_ADDRESS 64256
+#define LOGIC_RECORD_BYTES 256
+#define LOGIC_PAGE_BYTES 128
+#endif
 
 /* The live status page (7.4): read-only, from memory, above any chip's addresses. */
 #define LOGIC_STATUS_ADDRESS 0x100000
