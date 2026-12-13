@@ -24,6 +24,7 @@
 #define OPENLCB_COMPILE_DATAGRAMS
 #define OPENLCB_COMPILE_MEMORY_CONFIGURATION
 #define OPENLCB_COMPILE_CONFIG_MEMORY
+#define OPENLCB_COMPILE_BROADCAST_TIME                      // the Clock setting's fast clock, for clock times
 #define OPENLCB_COMPILE_FIRMWARE
 
 // =============================================================================
@@ -72,9 +73,9 @@
 // Range counts must be at least 1 for valid array sizing.
 
 #define USER_DEFINED_PRODUCER_COUNT                  255    // not more: the library lists them with an 8-bit counter
-#define USER_DEFINED_PRODUCER_RANGE_COUNT            1
+#define USER_DEFINED_PRODUCER_RANGE_COUNT            2      // the clock's two
 #define USER_DEFINED_CONSUMER_COUNT                  255    // not more, as above
-#define USER_DEFINED_CONSUMER_RANGE_COUNT            8      // one for each track circuit received
+#define USER_DEFINED_CONSUMER_RANGE_COUNT            10     // one for each track circuit received, two for the clock
 
 // =============================================================================
 // Configuration Memory (requires OPENLCB_COMPILE_CONFIG_MEMORY)

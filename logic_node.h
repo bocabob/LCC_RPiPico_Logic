@@ -8,7 +8,7 @@
  * from loop() and the library's callbacks, and nothing here waits.
  *
  * Order of calls: LogicNode_init() in setup(), LogicNode_online() when the node has logged in, and
- * LogicNode_run() from every loop().
+ * LogicNode_clock() and LogicNode_run() from every loop().
  */
 #ifndef LOGIC_NODE_H
 #define LOGIC_NODE_H
@@ -28,6 +28,13 @@ extern "C" {
 #define LOGIC_SAVE_AFTER_MS 3000        /* states are saved this long after the last change (8.3), */
 #define LOGIC_SAVE_LATEST_MS 10000      /* but at most this long after the first */
 
+#define LOGIC_NODE_LINES 16
+#define LOGIC_LINE_UNIT_MS 10           /* a line's Time is in these units (5.2) */
+#define LOGIC_LINE_DEBOUNCE_MS 30       /* an input's debounce when its Time is 0 */
+
+/* A line's Function (5.2). */
+enum { LOGIC_LINE_UNUSED, LOGIC_LINE_INPUT_LOW, LOGIC_LINE_INPUT_HIGH, LOGIC_LINE_OUTPUT_HIGH, LOGIC_LINE_OUTPUT_LOW };
+
 typedef enum {
     LOGIC_REPORT_EVENT,                 /* the event itself */
     LOGIC_ASK_PRODUCER,                 /* Identify Producer */
@@ -46,6 +53,10 @@ typedef struct {
     void (*publish)(const LogicNode *node);
     /* Writes one page of the saved records. offset counts from LOGIC_RECORDS_ADDRESS. */
     bool (*save)(uint16_t offset, const uint8_t bytes[LOGIC_PAGE_BYTES]);
+    /* Line 0 to 15: sets its pin up for its Function, reads an input (true is high), sets an output. */
+    void (*setupLine)(uint8_t line, uint8_t function);
+    bool (*readLine)(uint8_t line);
+    void (*writeLine)(uint8_t line, bool high);
 } LogicNodeHooks;
 
 /* The events the node consumes or produces, each once. */
@@ -56,12 +67,29 @@ typedef struct {
     bool isNew[LOGIC_NODE_EVENTS];      /* still to be announced */
 } LogicEventList;
 
+/* One of the board's lines, with its settings as they were when they took effect. */
+typedef struct {
+    uint8_t function;                   /* as its pin is set up; 0xFF before the first time */
+    bool on;                            /* what the line says now */
+    bool known;                         /* an input: read since startup, or since its Function changed */
+    bool reading;                       /* an input: on or off as last read, before the debounce */
+    bool pulsing;
+    uint8_t unsent;                     /* an input: its event still to go out, 0 none, 1 Off, 2 On */
+    uint32_t since;                     /* when the reading last changed, or the pulse started */
+    uint32_t timeMs;                    /* debounce or pulse */
+    uint64_t onEvent, offEvent;
+} LogicLine;
+
 struct LogicNode {
     /* To read. */
     LogicEngine engine;
     LogicEventList consumed, produced;
     uint64_t circuit[LOGIC_TRACK_CIRCUITS];     /* consumed too, as ranges of eight events */
     uint8_t circuitCount;
+    LogicLine line[LOGIC_NODE_LINES];
+    bool clockKnown;                    /* the fast clock, from LogicNode_clock() */
+    uint8_t clockHour, clockMinute;
+    uint8_t clockTimesOn, clockTimesKnown;      /* one bit for each clock time */
     uint16_t notListed;                 /* uses of events that did not fit in the lists */
     uint8_t failedSaves;
     bool stopped;                       /* the settings can't be used, so nothing runs */
@@ -75,6 +103,10 @@ struct LogicNode {
     bool circuitIsNew[LOGIC_TRACK_CIRCUITS];
     uint8_t variableAt[LOGIC_NODE_CONDITIONALS][2][2];  /* where each setting's event is in the lists */
     uint8_t actionAt[LOGIC_NODE_CONDITIONALS][4];
+    uint8_t lineAt[LOGIC_NODE_LINES][2];        /* its Off and On events: consumed by an output, produced by an input */
+    uint16_t clockFrom[LOGIC_CLOCK_TIMES], clockUntil[LOGIC_CLOCK_TIMES];  /* minutes after midnight */
+    bool linesChanged, outputsChanged;  /* to publish, and to save */
+    uint32_t now;                       /* of the last LogicNode_run() */
     bool settingsWaiting, settingsDone, announcing;
     uint32_t settingsWrittenAt, lastMessageAt;
     uint16_t question;
@@ -98,6 +130,10 @@ void LogicNode_init(LogicNode *node, const LogicSettings *settings, const uint8_
 
 /* The node has logged in and announced the events in its lists. */
 void LogicNode_online(LogicNode *node, uint32_t now);
+
+/* The fast clock that the Clock setting chose, as the library keeps it. known is false until it has
+   been heard from, and always for Clock "None". */
+void LogicNode_clock(LogicNode *node, bool known, uint8_t hour, uint8_t minute);
 
 /* From the bus: an event, and a Producer Identified Valid. */
 void LogicNode_event(LogicNode *node, uint64_t event);

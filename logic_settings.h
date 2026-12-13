@@ -42,7 +42,7 @@ typedef struct {
     uint8_t resetControl;
 
     uint8_t atStartup, waitSeconds;
-    uint8_t clock;                      /* phase L3: not used yet, and not in CDI.xml */
+    uint8_t clock;                      /* 0 none, 1 default fast clock, 2 real time, 3 and 4 alternates */
     uint8_t spare1[13];
 
     struct {
@@ -54,11 +54,12 @@ typedef struct {
         uint8_t event[8][8];            /* one for each speed */
     } circuitSent[8];
 
-    struct {                            /* phase L3: not used yet, and not in CDI.xml */
+    struct {
         char description[16];
-        uint8_t fromHour, fromMinute, untilHour, untilMinute, spare[4];
+        uint8_t spare[4];
+        uint8_t fromHour, fromMinute, untilHour, untilMinute;
     } clockTime[8];
-    struct {                            /* phase L3: not used yet, and not in CDI.xml */
+    struct {
         char description[16];
         uint8_t function, time[2], spare[5];
         uint8_t onEvent[8], offEvent[8];
@@ -86,7 +87,7 @@ static_assert(sizeof(LogicSettings) == 9472, "the end of the settings");
 
 /* The live status page (7.4): read-only, from memory, above any chip's addresses. */
 #define LOGIC_STATUS_ADDRESS 0x100000
-#define LOGIC_STATUS_HEADER 32
+#define LOGIC_STATUS_HEADER 64
 #define LOGIC_STATUS_BYTES (LOGIC_STATUS_HEADER + 8 * LOGIC_NODE_CONDITIONALS)
 
 #endif

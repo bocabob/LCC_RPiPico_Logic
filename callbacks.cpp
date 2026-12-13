@@ -45,6 +45,7 @@
 
 #include "src/openlcb/openlcb_utilities.h"
 #include "src/openlcb/openlcb_application.h"
+#include "src/openlcb/openlcb_application_broadcast_time.h"
 
 static int16_t _100ms_ticks = 0;
 
@@ -71,6 +72,19 @@ bool Callbacks_toggle_log_messages(void) {
 // ---- The logic ---------------------------------------------------------------------------------------
 
 static LogicNode _logic;
+
+// The fast clock that the Clock setting chose at startup, 0 for none (logic_node_spec.md 5.1). The library
+// keeps it from the clock's events, which never reach Callbacks_on_pc_event_report() (spec 9).
+static const event_id_t _clocks[] = { BROADCAST_TIME_ID_DEFAULT_FAST_CLOCK, BROADCAST_TIME_ID_DEFAULT_REALTIME_CLOCK,
+                                      BROADCAST_TIME_ID_ALTERNATE_CLOCK_1, BROADCAST_TIME_ID_ALTERNATE_CLOCK_2 };
+static event_id_t _clock_id = 0;
+static bool _ask_the_clock = false;
+
+// The board's 16 lines: pins 1-4 and 7-10 of IO1, then of IO2 (spec 2). Line 16 is the Blue button's pin.
+static const uint8_t _line_pin[LOGIC_NODE_LINES] = {
+  IO1_PIN1, IO1_PIN2, IO1_PIN3, IO1_PIN4, IO1_PIN7, IO1_PIN8, IO1_PIN9, IO1_PIN10,
+  IO2_PIN1, IO2_PIN2, IO2_PIN3, IO2_PIN4, IO2_PIN7, IO2_PIN8, IO2_PIN9, IO2_PIN10
+};
 
 static event_status_enum _status_of(uint8_t state) {
 
@@ -117,13 +131,21 @@ static void _publish(const LogicNode *logic) {
 
   static_assert(USER_DEFINED_CONSUMER_COUNT >= LOGIC_NODE_EVENTS && USER_DEFINED_PRODUCER_COUNT >= LOGIC_NODE_EVENTS,
                 "the library's lists hold the logic's (openlcb_user_config.h)");
-  static_assert(USER_DEFINED_CONSUMER_RANGE_COUNT >= LOGIC_TRACK_CIRCUITS, "one range for each track circuit");
+  static_assert(USER_DEFINED_CONSUMER_RANGE_COUNT >= LOGIC_TRACK_CIRCUITS + 2, "one range for each track circuit, two for the clock");
+  static_assert(USER_DEFINED_PRODUCER_RANGE_COUNT >= 2, "two for the clock");
 
   openlcb_node_t *node = OpenLcbUserConfig_node_id;
 
   OpenLcbApplication_clear_consumer_eventids(node);
   OpenLcbApplication_clear_consumer_ranges(node);
   OpenLcbApplication_clear_producer_eventids(node);
+
+  // The clock's two ranges, as OpenLcbApplicationBroadcastTime_setup_consumer() registered them. Its two
+  // producer ranges stay: they are never cleared here.
+  if (_clock_id) {
+    OpenLcbApplication_register_consumer_range(node, _clock_id | 0x0000, EVENT_RANGE_COUNT_32768);
+    OpenLcbApplication_register_consumer_range(node, _clock_id | 0x8000, EVENT_RANGE_COUNT_32768);
+  }
 
   for (int i = 0; i < logic->circuitCount; i++) {
     OpenLcbApplication_register_consumer_range(node, logic->circuit[i], EVENT_RANGE_COUNT_8);
@@ -142,19 +164,65 @@ static bool _save(uint16_t offset, const uint8_t bytes[LOGIC_PAGE_BYTES]) {
   return RPiPicoDrivers_nvm_write_page(LOGIC_RECORDS_ADDRESS + offset, bytes, LOGIC_PAGE_BYTES);
 }
 
+// LogicNodeHooks.setupLine. An input on when high has no pull-down: on the RP2350 a pull-down can hold an
+// input high (erratum E9), so whatever drives the line must drive it both ways.
+static void _setup_line(uint8_t line, uint8_t function) {
+
+  switch (function) {
+    case LOGIC_LINE_INPUT_LOW:
+      pinMode(_line_pin[line], INPUT_PULLUP);
+    break;
+    case LOGIC_LINE_OUTPUT_HIGH:
+    case LOGIC_LINE_OUTPUT_LOW:
+      pinMode(_line_pin[line], OUTPUT);
+    break;
+    default:
+      pinMode(_line_pin[line], INPUT);
+    break;
+  }
+}
+
+// LogicNodeHooks.readLine
+static bool _read_line(uint8_t line) {
+
+  return digitalRead(_line_pin[line]) == HIGH;
+}
+
+// LogicNodeHooks.writeLine
+static void _write_line(uint8_t line, bool high) {
+
+  digitalWrite(_line_pin[line], high ? HIGH : LOW);
+}
+
 void Callbacks_start_logic(bool usable) {
 
-  static const LogicNodeHooks hooks = { _send, _publish, _save };
+  static const LogicNodeHooks hooks = { _send, _publish, _save, _setup_line, _read_line, _write_line };
   static uint8_t records[LOGIC_RECORDS * LOGIC_RECORD_BYTES];
 
   if (usable && RPiPicoDrivers_nvm_raw_read(LOGIC_RECORDS_ADDRESS, records, sizeof(records)) != sizeof(records)) {
     usable = false;
+  }
+  // The Clock setting takes effect at startup: the library can't give a clock back once it has one.
+  const uint8_t clock = ConfigMemHelper_config_data.clock;
+  if (usable && clock >= 1 && clock <= 4) {
+    _clock_id = _clocks[clock - 1];
+    OpenLcbApplicationBroadcastTime_setup_consumer(OpenLcbUserConfig_node_id, _clock_id);
   }
   LogicNode_init(&_logic, &ConfigMemHelper_config_data, usable ? records : NULL, I2C_DEVICESIZE / 1024, &hooks);
 }
 
 void Callbacks_run_logic(void) {
 
+  const broadcast_clock_state_t *clock = _clock_id ? OpenLcbApplicationBroadcastTime_get_clock(_clock_id) : NULL;
+
+  // Asks the clock for the time once, after login, so that the clock times are known at startup.
+  if (_ask_the_clock && OpenLcbUserConfig_node_id->state.run_state == RUNSTATE_RUN
+      && OpenLcbApplicationBroadcastTime_send_query(OpenLcbUserConfig_node_id, _clock_id)) {
+    _ask_the_clock = false;
+  }
+  if (clock) {
+    LogicNode_clock(&_logic, clock->time.valid, clock->time.hour, clock->time.minute);
+  }
   LogicNode_run(&_logic, millis());
 }
 
@@ -185,6 +253,28 @@ void Callbacks_print_status(void) {
                 _logic.engine.eventsLost, (unsigned long)(_logic.engine.lastEvent >> 32), (unsigned long)_logic.engine.lastEvent);
   Serial.printf("  Stopped by the chain limit: %u. Paused by the rate limit: %u. Failed state saves: %u\n",
                 _logic.engine.chainStopped, _logic.engine.ratePaused, _logic.failedSaves);
+
+  if (!_clock_id) {
+    Serial.println("  Clock: none");
+  } else if (!_logic.clockKnown) {
+    Serial.println("  Clock: not heard from yet");
+  } else {
+    Serial.printf("  Clock: %02u:%02u. Clock times on:", _logic.clockHour, _logic.clockMinute);
+    for (int i = 0; i < LOGIC_CLOCK_TIMES; i++) {
+      if (_logic.clockTimesOn >> i & 1) {
+        Serial.printf(" %d", i + 1);
+      }
+    }
+    Serial.println();
+  }
+  Serial.print("  Lines:");
+  for (int i = 0; i < LOGIC_NODE_LINES; i++) {
+    const LogicLine *line = &_logic.line[i];
+    const bool input = line->function == LOGIC_LINE_INPUT_LOW || line->function == LOGIC_LINE_INPUT_HIGH;
+    const bool output = line->function == LOGIC_LINE_OUTPUT_HIGH || line->function == LOGIC_LINE_OUTPUT_LOW;
+    Serial.printf(" %d%s", i + 1, input ? (line->on ? "in-ON" : "in-off") : output ? (line->on ? "out-ON" : "out-off") : "-");
+  }
+  Serial.println();
 
   for (int i = 0; i < LOGIC_NODE_CONDITIONALS; i++) {
     if (_logic.engine.conditional[i].group == LOGIC_GROUP_BLOCKED) {
@@ -330,6 +420,7 @@ void Callbacks_unfreeze(openlcb_statemachine_info_t *statemachine_info, config_m
 bool Callbacks_on_login_complete(openlcb_node_t *openlcb_node) {
 
   LogicNode_online(&_logic, millis());
+  _ask_the_clock = _clock_id != 0 && !_logic.stopped;
 
   return true;
 }

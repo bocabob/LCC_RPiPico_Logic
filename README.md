@@ -5,9 +5,10 @@ with other events: a signal aspect from block detectors, a crossing gate from an
 a route from one button. It uses the conditionals that Tower LCC and Signal LCC users already know,
 64 of them in one node, set up from JMRI.
 
-**Status (2026-12-13):** the whole [Bench test](#bench-test) passed on one board: a signal mast and a
-crossing gate set up and run from JMRI, their states after a power cut, the buttons, the watchdog and the
-upgrade over LCC. Lines and clock times come in phase L3.
+**Status (2026-12-13):** parts A to E of the [Bench test](#bench-test) passed on one board: a signal mast
+and a crossing gate set up and run from JMRI, their states after a power cut, the buttons, the watchdog and
+the upgrade over LCC. Phase L3 has begun: the 16 lines and clock times are written and pass on a PC, but
+parts F and G, which try them on a board, have not been run.
 
 What it does exactly is in
 [`logic_node_spec.md`](../LCC_RPiPico_Common/logic_node_spec.md) in `LCC_RPiPico_Common`, the folder that
@@ -44,26 +45,34 @@ risk.
 - **64 conditionals.** Each has two variables set by events, a function that combines them, a delay and
   four actions that send events. Consecutive conditionals can form a group, such as a signal mast.
 - **Track circuits** that work with Signal LCC nodes: eight received, eight sent.
-- **A variable can also watch** another conditional, or the end of startup.
+- **16 lines** on the board's IO1 and IO2 connectors, each an input or an output with its own On and Off
+  events. Inputs are debounced; outputs can hold or pulse.
+- **Clock times:** spans of time on an LCC fast clock, such as 22:00 until 06:00.
+- **A variable can also watch** a line, a clock time, another conditional, or the end of startup.
 - **States survive a power cut,** and at startup the node asks the layout what changed meanwhile.
 - **Live status in JMRI:** every variable, result and running delay.
 - **Event loops are stopped** instead of flooding the bus, and the status page names the conditional.
 
-**Not yet** (phase L3 of the specification): the 16 I/O lines, clock times, and track circuits tried with
-a real Signal LCC. The settings for lines and clock times already have their place on the chip, but
-JMRI doesn't show them.
+**Not yet:** track circuits tried with a real Signal LCC-32H, and a converter that gathers other nodes'
+conditionals into one file to restore here (phase L3). Masts on NeoPixel strings come in phase L4.
 
 ---
 
 ## Hardware
 
-A v3.x Node board with a Pico 2. No breakout board, and nothing connected to IO1 to IO3.
+A v3.x Node board with a Pico 2. No breakout board.
 
 | Part | Details |
 |---|---|
 | CAN controller | MCP2517/2518FD on SPI0 (gp0–4) |
 | Settings chip | 24LC256 (32 KB) on I2C1 (gp6/7), address `0x50`, at 400 kHz |
-| Blue and Gold buttons | gp5 and gp28: factory reset, held together at power-up |
+| Lines 1–8 | IO1 pins 1–4 and 7–10 (gp8–15). Pin 5 is ground, pin 6 the jumper-selected 3.3 V or 5 V |
+| Lines 9–16 | IO2 pins 1–4 and 7–10 (gp16–22, gp5) |
+| Blue and Gold buttons | gp5 and gp28: factory reset, held together at power-up. Line 16 shares the Blue button's pin |
+
+The lines are 3.3 V Pico pins good for a few milliamps: an LED with a 1 kΩ resistor is fine, but relays,
+lamps and motors need a driver board. Don't put 5 V on an input. An input set to "on when high" has no
+pull-down, so whatever drives it must drive it both ways.
 
 The node checks the settings chip at every start. If it doesn't answer or isn't 32 KB, the logic
 stays stopped, and the console and the status page say so.
@@ -79,9 +88,11 @@ the old layout.
 |---|---|
 | Node | Name and description |
 | Reset Control | "Clear everything back to factory defaults" does that at the next restart |
-| Logic Settings | At Startup, Wait for Answers |
+| Logic Settings | At Startup, Wait for Answers, and Clock: which LCC fast clock the clock times follow. Clock takes effect at the next restart |
 | Track Circuits Received | For each one, the sending circuit's Stop event |
 | Track Circuits Sent | Eight events for each circuit, to copy into actions |
+| Clock Times | Eight spans of time, such as 22:00 until 06:00. Until is not included |
+| Lines | For each of the 16: Function, Time (debounce or pulse, in 10 ms units), On and Off events |
 | Conditionals | 64, below |
 | Live Status | Read-only. Read it again to see changes |
 
@@ -96,7 +107,7 @@ over them. Only events in use are announced on the bus.
 | Setting | Meaning |
 |---|---|
 | Group Function | Blocked: not used. Group, Group, ... Last: one group. Last (Single): on its own |
-| Variable 1 and 2 | True after one event, false after another. Trigger says whether a change, every event or nothing about this variable makes the conditional look again |
+| Variable 1 and 2 | True after one event, false after another. Or, with Source: a track circuit's speed, a line, another conditional, a clock time, or the end of startup. Trigger says whether a change, every event or nothing about this variable makes the conditional look again |
 | Logic Function | How the two combine. `V1 only` needs just the first; `null => true` is always true |
 | Action when True / False | Whether to send this conditional's actions, and whether to go on with the next one in the group |
 | Delay | For the actions sent after a delay. Retriggerable starts it over |
@@ -121,7 +132,7 @@ Block B is right behind the signal, block C is the next one. One group of three:
 
 ## Bench test
 
-All five parts passed on 2026-12-13, on one board.
+Parts A to E passed on 2026-12-13, on one board. Parts F and G, for phase L3, have not been run.
 
 Use a bench bus with no layout on it: node, JMRI's adapter, and power. Event numbers below are the last
 two bytes of the node's own event IDs, so `10.04` on node `05.01.01.01.94.22` means
@@ -179,6 +190,42 @@ sends nothing, because nothing changed.
 2. `W0`, then `W1`: the board resets within 3 seconds each time, and says which loop stopped.
 3. Load the `.bin` over LCC with JMRI's Firmware Downloader.
 
+**F. Lines.** Wire a push button from IO1 pin 1 to pin 5 (ground), and an LED with a 1 kΩ resistor from
+each of IO1 pins 3 and 4 to pin 5. Clear JMRI's CDI cache first: this firmware adds the Lines segment. Set:
+- Line 1: Function `Input, on when low (pull-up)`. Its events are `01.00` (on) and `01.01` (off)
+- Line 3: Function `Output, high when on`. Events `01.04` and `01.05`
+- Line 4: Function `Output, high when on`, Time `50` (half a second). Events `01.06` and `01.07`
+- Conditional 7: Group Function `Last (Single)`, Variable 1 Source `A line is on`, Number `1`, Logic Function
+  `V1 only`, Action when False `Send then Exit Group`, Action 1 `Immediate if True` with event `01.04`,
+  Action 2 `Immediate if False` with event `01.05`
+
+| Do | The node sends | The LEDs |
+|---|---|---|
+| Press the button | `01.00` and `01.04` | Line 3 on |
+| Release it | `01.01` and `01.05` | Line 3 off |
+| Send `01.06` | nothing | Line 4 on for half a second |
+| Send `01.04`, wait 10 s, cut the power, power up | only its questions, as in part D | Line 3 on again as soon as the node starts |
+
+Live Status shows each line's state.
+
+**G. A fast clock.** Clock events are ordinary event reports, so JMRI's Send Event Produced can play the
+clock: `01.01.00.00.01.00.HH.MM` reports the time HH:MM on the default fast clock, in hexadecimal. Set:
+- Logic Settings, Clock: `Default fast clock`. Then restart the node
+- Clock time 1: from 22 h 0 min until 6 h 0 min
+- Conditional 8: Group Function `Last (Single)`, Variable 1 Source `A clock time`, Number `1`, Logic Function
+  `V1 only`, Action when False `Send then Exit Group`, Action 1 `Immediate if True` (`10.3C`), Action 2
+  `Immediate if False` (`10.3D`)
+
+| Do | The node sends |
+|---|---|
+| Restart it | among its startup messages, `01.01.00.00.01.00.F0.00`: it asks the clock for the time |
+| Wait 10 s, then send `01.01.00.00.01.00.17.00` (23:00) | `10.3C` |
+| Send `01.01.00.00.01.00.06.00` (06:00) | `10.3D` |
+| Send `01.01.00.00.01.00.05.3B` (05:59) | `10.3C`: the clock went back into the span |
+
+Live Status shows the fast clock's hour and minute, and that clock time 1 is on or off. If you have a real
+LCC fast clock, such as JMRI's, its time shows there too.
+
 ---
 
 ## Building
@@ -215,7 +262,8 @@ runs two sets of tests:
 - [`test_logic_node.c`](test/test_logic_node.c): the logic around the engine, such as startup, saved states
   and power cuts in the middle of a save.
 - [`test_firmware.cpp`](test/test_firmware.cpp): the whole firmware with the LCC library, on a simulated CAN bus,
-  settings chip and clock. It logs in, is set up as JMRI would do it, and runs parts B to D of the bench test.
+  settings chip, clock and pins. It logs in, is set up as JMRI would do it, runs parts B to D of the bench
+  test, and tries lines and a fast clock.
 
 The engine's own tests are in `LCC_RPiPico_Common/logic_engine/test`.
 
@@ -237,7 +285,7 @@ ID and saved states stay. The logic keeps running until the restart at the end.
 | Key | Action |
 |---|---|
 | `h` | Help |
-| `s` | Status of the logic and of every conditional in use |
+| `s` | Status of the logic, the fast clock, the lines and every conditional in use |
 | `v` | Compare the settings on the chip with the ones in memory |
 | `i` | All settings back to the defaults |
 | `erase` | Everything on the chip to `0xFF`, then a restart that writes the defaults. Confirm with `Y` within 15 s |

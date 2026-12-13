@@ -124,7 +124,26 @@ static bool savePage(uint16_t offset, const uint8_t bytes[LOGIC_PAGE_BYTES])
     return true;
 }
 
-static const LogicNodeHooks hooks = { sendToBus, countPublish, savePage };
+/* The board's lines: what each pin is set up as, the level on an input, the level of an output. */
+static uint8_t pinFunction[LOGIC_NODE_LINES];
+static bool pinLevel[LOGIC_NODE_LINES];
+
+static void setupPin(uint8_t line, uint8_t function)
+{
+    pinFunction[line] = function;
+}
+
+static bool readPin(uint8_t line)
+{
+    return pinLevel[line];
+}
+
+static void writePin(uint8_t line, bool high)
+{
+    pinLevel[line] = high;
+}
+
+static const LogicNodeHooks hooks = { sendToBus, countPublish, savePage, setupPin, readPin, writePin };
 
 /* ------------------------------------------------------------ settings */
 
@@ -199,6 +218,8 @@ static void newTest(const char *name)
     pagesUntilPowerCut = -1;
     used = 0;
     now = 1000;
+    memset(pinFunction, 0xFF, sizeof pinFunction);
+    memset(pinLevel, 1, sizeof pinLevel);          /* inputs on when low are off */
     showTimes = false;
     sentLength = 0;
     sent[0] = 0;
@@ -605,14 +626,14 @@ static void testStatus(void)
     checkNumber("not listed", statusNumber(6, 2), 0);
     checkNumber("clock hour", statusNumber(12, 1), 255);
     checkNumber("chip", statusNumber(15, 1), 32);
-    checkNumber("V1, V2, value, outcome", statusNumber(32, 4), 0x02020002);
+    checkNumber("V1, V2, value, outcome", statusNumber(64, 4), 0x02020002);
     LogicNode_event(&node, eventId("A"));
     LogicNode_event(&node, eventId("B"));
     LogicNode_run(&node, now);
-    checkNumber("V1, V2, value, outcome", statusNumber(32, 4), 0x01010101);
+    checkNumber("V1, V2, value, outcome", statusNumber(64, 4), 0x01010101);
     checkNumber("the last event", statusNumber(16, 4), 0x42000000);
     wait(now + 4000);
-    checkNumber("delay left", statusNumber(36, 4), 66000);
+    checkNumber("delay left", statusNumber(68, 4), 66000);
     LogicNode_event(&node, eventId("P"));
     wait(now + 1000);
     checkNumber("the loop is named", statusNumber(10, 1) == 2 || statusNumber(10, 1) == 3, 1);
@@ -626,6 +647,177 @@ static void testStatus(void)
     play("Bocc: 9000:");
     checkNumber("stopped", statusNumber(0, 1), 3);
     checkNumber("in use", statusNumber(1, 1), 0);
+}
+
+/* ---------------------------------------------- lines and clock times */
+
+static void setLine(int number, int function, int time, const char *on, const char *off)
+{
+    settings.line[number - 1].function = (uint8_t)function;
+    settings.line[number - 1].time[0] = (uint8_t)(time >> 8);
+    settings.line[number - 1].time[1] = (uint8_t)time;
+    putEvent(settings.line[number - 1].onEvent, eventId(on));
+    putEvent(settings.line[number - 1].offEvent, eventId(off));
+}
+
+#define LINE(n) .v1 = { .source = LOGIC_SOURCE_LINE, .number = (n) }
+#define CLOCK_TIME(n) .v1 = { .source = LOGIC_SOURCE_CLOCK_TIME, .number = (n) }
+#define IF_TRUE(name) { LOGIC_IMMEDIATE_IF_TRUE, name }
+#define IF_FALSE(name) { LOGIC_IMMEDIATE_IF_FALSE, name }
+
+static void addLines(void)
+{
+    setLine(1, LOGIC_LINE_INPUT_LOW, 0, "In1", "in1");
+    setLine(2, LOGIC_LINE_INPUT_HIGH, 5, "In2", "in2");
+    setLine(3, LOGIC_LINE_OUTPUT_HIGH, 0, "Out3", "out3");
+    setLine(4, LOGIC_LINE_OUTPUT_LOW, 20, "P4", "p4");
+    ADD(.v1 = { "In1", "in1" }, SEND(NOW("Out3")));
+    ADD(LINE(2), SEND(NOW("X")));
+    ADD(LINE(3), .whenFalse = LOGIC_SEND_EXIT, SEND(IF_TRUE("ON3"), IF_FALSE("OFF3")));
+    pinLevel[1] = false;                                /* line 2, on when high, is off */
+}
+
+static void testLines(void)
+{
+    newTest("22. Lines with debounce and pulse");
+    addLines();
+    boot();
+    checkNumber("line 1 has its pull-up", pinFunction[0], LOGIC_LINE_INPUT_LOW);
+    checkNumber("line 2 is an input", pinFunction[1], LOGIC_LINE_INPUT_HIGH);
+    checkNumber("line 3 is an output", pinFunction[2], LOGIC_LINE_OUTPUT_HIGH);
+    checkNumber("line 5 is not used", pinFunction[4], LOGIC_LINE_UNUSED);
+    checkNumber("line 3 starts off: low", pinLevel[2], 0);
+    checkNumber("line 4 starts off: high", pinLevel[3], 1);
+    play("1100:");
+    checkNumber("the first reading sends nothing", node.line[0].known, 1);
+
+    pinLevel[0] = false;                                /* line 1 on, from the next run at 1105 */
+    play("1130: 1140:In1@1135,Out3@1135,ON3@1135");
+    checkNumber("line 3 follows the node's own event", pinLevel[2], 1);
+    checkNumber("In1 is Valid when asked", stateOf(&node.produced, "In1"), LOGIC_TRUE);
+    checkNumber("in1 is Invalid", stateOf(&node.produced, "in1"), LOGIC_FALSE);
+    checkNumber("Out3 is Valid", stateOf(&node.consumed, "Out3"), LOGIC_TRUE);
+
+    pinLevel[0] = true;                                 /* a bounce shorter than 30 ms */
+    play("1160:");
+    pinLevel[0] = false;
+    play("1300:");
+
+    pinLevel[1] = true;                                 /* line 2: 50 ms */
+    play("1350: 1360:In2@1355,X@1355");
+
+    play("out3:OFF3");
+    checkNumber("line 3 follows the bus", pinLevel[2], 0);
+    play("p4:");
+    play("P4:");
+    checkNumber("line 4 on: low", pinLevel[3], 0);
+    play("1500:");
+    checkNumber("still on at 135 ms", pinLevel[3], 0);
+    play("P4:");                                        /* starts the pulse again */
+    play("1690:");
+    checkNumber("on 190 ms after the second", pinLevel[3], 0);
+    play("1710:");
+    checkNumber("off after 200 ms", pinLevel[3], 1);
+    play("P4: p4:");
+    checkNumber("Off ends a pulse", pinLevel[3], 1);
+    checkNumber("status: line 1 on", statusNumber(24, 4), 0x01010000);
+    checkNumber("status: line 5 not used", statusNumber(28, 1), 2);
+
+    newTest("Outputs that hold are saved");
+    addLines();
+    boot();
+    play("Out3:ON3 P4:");
+    play("20000:");
+    powerCut();
+    checkNumber("line 3 is on at once", pinLevel[2], 1);
+    checkNumber("line 4, a pulse, is not", pinLevel[3], 1);
+    checkNumber("a variable on line 3 knows", LogicEngine_status(&node.engine, 2).variable1, LOGIC_TRUE);
+    play("1500:");
+
+    newTest("Asking about lines at startup");
+    addLines();
+    settings.atStartup = 1;
+    pinLevel[0] = false;                                /* line 1 is on at power-up */
+    boot();
+    play("1100:?in1@1010,?In1@1020,?out3@1030,?Out3@1040,?p4@1050,?P4@1060");
+    LogicNode_answer(&node, eventId("Out3"));
+    checkNumber("an answer sets line 3", pinLevel[2], 1);
+    LogicNode_answer(&node, eventId("P4"));
+    checkNumber("but doesn't start a pulse", pinLevel[3], 1);
+    play("5000:Out3@4065,ON3@4065");
+
+    newTest("A line's Function changes");
+    addLines();
+    boot();
+    play("Out3:ON3");
+    setLine(3, LOGIC_LINE_UNUSED, 0, "Out3", "out3");
+    LogicNode_settingsWritten(&node, now);
+    play("5000:OFF3@4000");
+    checkNumber("line 3 is not used", pinFunction[2], LOGIC_LINE_UNUSED);
+    checkNumber("Out3 is not listed", stateOf(&node.consumed, "Out3"), 99);
+    play("Out3:");
+}
+
+static void setClockTime(int number, int fromHour, int fromMinute, int untilHour, int untilMinute)
+{
+    settings.clockTime[number - 1].fromHour = (uint8_t)fromHour;
+    settings.clockTime[number - 1].fromMinute = (uint8_t)fromMinute;
+    settings.clockTime[number - 1].untilHour = (uint8_t)untilHour;
+    settings.clockTime[number - 1].untilMinute = (uint8_t)untilMinute;
+}
+
+static void clockAt(int hour, int minute)
+{
+    LogicNode_clock(&node, true, (uint8_t)hour, (uint8_t)minute);
+    showTimes = false;
+    LogicNode_run(&node, now);
+}
+
+static void testClockTimes(void)
+{
+    newTest("21. A clock time across midnight and after the clock jumps");
+    setClockTime(1, 22, 0, 6, 0);
+    setClockTime(2, 8, 30, 9, 0);
+    setClockTime(3, 10, 0, 10, 0);                      /* the same: never on */
+    setClockTime(4, 25, 0, 6, 0);                       /* no such time */
+    ADD(CLOCK_TIME(1), .whenFalse = LOGIC_SEND_EXIT, SEND(IF_TRUE("NIGHT"), IF_FALSE("DAY")));
+    ADD(CLOCK_TIME(2), SEND(NOW("BRK")));
+    ADD(CLOCK_TIME(3), .whenFalse = LOGIC_SEND_EXIT, SEND(NOW("TEN")));
+    ADD(CLOCK_TIME(4), .whenFalse = LOGIC_SEND_EXIT, SEND(NOW("BAD")));
+    boot();
+    play("2000:");
+    checkNumber("no clock yet", statusNumber(12, 2), 0xFFFF);
+    checkNumber("clock times not known", statusNumber(40, 4), 0x02020202);
+    clockAt(21, 59);
+    check("the first reading is a change", "DAY,TEN,BAD");
+    clockAt(22, 0);
+    check("22:00", "NIGHT");
+    clockAt(23, 59);
+    clockAt(0, 0);
+    clockAt(5, 59);
+    check("through midnight", "");
+    clockAt(6, 0);
+    check("06:00 is not included", "DAY");
+    clockAt(8, 45);
+    check("the clock jumps into a time", "BRK");
+    checkNumber("status: the clock", statusNumber(12, 2), 0x082D);
+    checkNumber("status: clock times", statusNumber(40, 4), 0x00010202);
+    clockAt(23, 0);
+    check("and out of it, into another", "NIGHT");
+
+    newTest("Clock times at startup");
+    setClockTime(1, 22, 0, 6, 0);
+    ADD(CLOCK_TIME(1), .whenFalse = LOGIC_SEND_EXIT, SEND(IF_TRUE("NIGHT"), IF_FALSE("DAY")));
+    settings.atStartup = 1;
+    boot();
+    clockAt(23, 0);
+    check("asking: only remembered", "");
+    play("5000:NIGHT@4005");
+    play("9000:");
+    powerCut();
+    clockAt(23, 30);
+    play("5000:");
+    check("still night after a power cut", "");
 }
 
 static void testLimits(void)
@@ -659,6 +851,8 @@ int main(void)
     testStartup();
     testSaving();
     testStatus();
+    testLines();
+    testClockTimes();
     testLimits();
 
     printNumber((unsigned long)checks);

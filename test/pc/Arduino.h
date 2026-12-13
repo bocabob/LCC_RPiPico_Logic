@@ -1,6 +1,6 @@
 /*
  * The pieces of Arduino, Wire and the Pico SDK that this firmware uses, for test_firmware.cpp, which
- * holds what they do: a clock, a console and a settings chip.
+ * holds what they do: a clock, a console, pins and a settings chip.
  */
 #ifndef PC_ARDUINO_H
 #define PC_ARDUINO_H
@@ -26,9 +26,9 @@ uint32_t micros(void);
 void delay(uint32_t ms);
 static inline void yield(void) {}
 int digitalRead(int pin);
-static inline void digitalWrite(int, int) {}
+void digitalWrite(int pin, int level);
 static inline int digitalReadFast(int) { return LOW; }
-static inline void pinMode(int, int) {}
+void pinMode(int pin, int mode);
 static inline void delayMicroseconds(uint32_t) {}
 }
 

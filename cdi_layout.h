@@ -20,11 +20,12 @@
 #define CDI_RESET_CONTROL_AT_THE_NEXT_RESET_ADDR   127
 #define CDI_RESET_CONTROL_END                      128
 
-// Segment Logic Settings: space 253, origin 128, 2 bytes
+// Segment Logic Settings: space 253, origin 128, 3 bytes
 #define CDI_LOGIC_SETTINGS_ADDR                    128
 #define CDI_LOGIC_SETTINGS_AT_STARTUP_ADDR         128
 #define CDI_LOGIC_SETTINGS_WAIT_FOR_ANSWERS_ADDR   129
-#define CDI_LOGIC_SETTINGS_END                     130
+#define CDI_LOGIC_SETTINGS_CLOCK_ADDR              130
+#define CDI_LOGIC_SETTINGS_END                     131
 
 // Segment Track Circuits Received: space 253, origin 144, 192 bytes
 #define CDI_TRACK_CIRCUITS_RECEIVED_ADDR           144
@@ -36,18 +37,30 @@
 #define CDI_TRACK_CIRCUITS_SENT_CIRCUITS_ADDR      336
 #define CDI_TRACK_CIRCUITS_SENT_END                976
 
+// Segment Clock Times: space 253, origin 976, 192 bytes
+#define CDI_CLOCK_TIMES_ADDR                       976
+#define CDI_CLOCK_TIMES_CLOCK_TIMES_ADDR           976
+#define CDI_CLOCK_TIMES_END                        1168
+
+// Segment Lines: space 253, origin 1168, 640 bytes
+#define CDI_LINES_ADDR                             1168
+#define CDI_LINES_LINES_ADDR                       1168
+#define CDI_LINES_END                              1808
+
 // Segment Conditionals: space 253, origin 2048, 7424 bytes
 #define CDI_CONDITIONALS_ADDR                      2048
 #define CDI_CONDITIONALS_CONDITIONALS_ADDR         2048
 #define CDI_CONDITIONALS_END                       9472
 
-// Segment Live Status: space 253, origin 1048576, 544 bytes
+// Segment Live Status: space 253, origin 1048576, 576 bytes
 #define CDI_LIVE_STATUS_ADDR                       1048576
 #define CDI_LIVE_STATUS_ENGINE_ADDR                1048576
-#define CDI_LIVE_STATUS_CONDITIONALS_ADDR          1048608
-#define CDI_LIVE_STATUS_END                        1049120
+#define CDI_LIVE_STATUS_LINES_ADDR                 1048600
+#define CDI_LIVE_STATUS_CLOCK_TIMES_ADDR           1048616
+#define CDI_LIVE_STATUS_CONDITIONALS_ADDR          1048640
+#define CDI_LIVE_STATUS_END                        1049152
 
 // The end of the last segment in space 253
-#define CDI_SPACE_253_END                          1049120
+#define CDI_SPACE_253_END                          1049152
 
 #endif  // CDI_LAYOUT_H

@@ -51,6 +51,18 @@
             <max>60</max>
             <default>3</default>
         </int>
+        <int size="1">
+            <name>Clock</name>
+            <description>The fast clock that Clock Times follow. A change takes effect at the next restart.</description>
+            <default>0</default>
+            <map>
+                <relation><property>0</property><value>None</value></relation>
+                <relation><property>1</property><value>Default fast clock</value></relation>
+                <relation><property>2</property><value>Default real-time clock</value></relation>
+                <relation><property>3</property><value>Alternate clock 1</value></relation>
+                <relation><property>4</property><value>Alternate clock 2</value></relation>
+            </map>
+        </int>
     </segment>
     <segment origin="144" space="253">
         <name>Track Circuits Received</name>
@@ -101,6 +113,77 @@
             </eventid>
         </group>
     </segment>
+    <segment origin="976" space="253">
+        <name>Clock Times</name>
+        <description>Spans of time on the fast clock chosen in Logic Settings. A variable whose Source is a Clock time is true inside its span. A span may cross midnight; Until is not included. A span from a time until the same time is not used.</description>
+        <group replication="8">
+            <name>Clock Times</name>
+            <repname>Clock time</repname>
+            <string size="16">
+                <name>Description</name>
+            </string>
+            <int size="1" offset="4">
+                <name>From hour</name>
+                <min>0</min>
+                <max>23</max>
+                <default>0</default>
+            </int>
+            <int size="1">
+                <name>From minute</name>
+                <min>0</min>
+                <max>59</max>
+                <default>0</default>
+            </int>
+            <int size="1">
+                <name>Until hour</name>
+                <min>0</min>
+                <max>23</max>
+                <default>0</default>
+            </int>
+            <int size="1">
+                <name>Until minute</name>
+                <min>0</min>
+                <max>59</max>
+                <default>0</default>
+            </int>
+        </group>
+    </segment>
+    <segment origin="1168" space="253">
+        <name>Lines</name>
+        <description>The board's 16 lines: pins 1-4 and 7-10 of IO1 are lines 1-8, those of IO2 are lines 9-16. They are 3.3 V Pico pins: relays, lamps and motors need a driver board. Line 16 is the Blue button's pin.</description>
+        <group replication="16">
+            <name>Lines</name>
+            <repname>Line</repname>
+            <string size="16">
+                <name>Description</name>
+            </string>
+            <int size="1">
+                <name>Function</name>
+                <description>An input sends its events when it changes. An output follows its events, also those this node's conditionals send. An input on when high has no pull-down: drive it both ways.</description>
+                <default>0</default>
+                <map>
+                    <relation><property>0</property><value>Not used</value></relation>
+                    <relation><property>1</property><value>Input, on when low (pull-up)</value></relation>
+                    <relation><property>2</property><value>Input, on when high</value></relation>
+                    <relation><property>3</property><value>Output, high when on</value></relation>
+                    <relation><property>4</property><value>Output, low when on</value></relation>
+                </map>
+            </int>
+            <int size="2">
+                <name>Time</name>
+                <description>In units of 10 ms. For an input, the debounce: 0 is 30 ms. For an output, a pulse: the On event turns it on for this long. 0 holds it on until the Off event.</description>
+                <min>0</min>
+                <max>65535</max>
+                <default>0</default>
+            </int>
+            <eventid offset="5">
+                <name>On event</name>
+            </eventid>
+            <eventid>
+                <name>Off event</name>
+            </eventid>
+        </group>
+    </segment>
     <segment origin="2048" space="253">
         <name>Conditionals</name>
         <group replication="64">
@@ -144,7 +227,9 @@
                         <relation><property>6</property><value>Track Circuit 6</value></relation>
                         <relation><property>7</property><value>Track Circuit 7</value></relation>
                         <relation><property>8</property><value>Track Circuit 8</value></relation>
+                        <relation><property>32</property><value>A line is on</value></relation>
                         <relation><property>33</property><value>Another conditional is true</value></relation>
+                        <relation><property>34</property><value>A clock time</value></relation>
                         <relation><property>35</property><value>Startup is finished</value></relation>
                     </map>
                 </int>
@@ -165,7 +250,7 @@
                 </int>
                 <int size="1">
                     <name>Number</name>
-                    <description>For Another conditional: which one, 1-64.</description>
+                    <description>Which line (1-16), other conditional (1-64) or clock time (1-8).</description>
                     <min>0</min>
                     <max>64</max>
                     <default>0</default>
@@ -217,7 +302,9 @@
                         <relation><property>6</property><value>Track Circuit 6</value></relation>
                         <relation><property>7</property><value>Track Circuit 7</value></relation>
                         <relation><property>8</property><value>Track Circuit 8</value></relation>
+                        <relation><property>32</property><value>A line is on</value></relation>
                         <relation><property>33</property><value>Another conditional is true</value></relation>
+                        <relation><property>34</property><value>A clock time</value></relation>
                         <relation><property>35</property><value>Startup is finished</value></relation>
                     </map>
                 </int>
@@ -238,7 +325,7 @@
                 </int>
                 <int size="1">
                     <name>Number</name>
-                    <description>For Another conditional: which one, 1-64.</description>
+                    <description>Which line (1-16), other conditional (1-64) or clock time (1-8).</description>
                     <min>0</min>
                     <max>64</max>
                     <default>0</default>
@@ -364,7 +451,14 @@
                 <name>Paused by the rate limit</name>
                 <description>The last conditional that sent more than 50 times in a second, 0 for none.</description>
             </int>
-            <int size="1" offset="2">
+            <int size="1">
+                <name>Fast clock hour</name>
+                <description>255: not known.</description>
+            </int>
+            <int size="1">
+                <name>Fast clock minute</name>
+            </int>
+            <int size="1">
                 <name>Failed state saves</name>
             </int>
             <int size="1">
@@ -374,7 +468,37 @@
                 <name>Last event handled</name>
             </eventid>
         </group>
-        <group replication="64" offset="8">
+        <group replication="16">
+            <name>Lines</name>
+            <repname>Line</repname>
+            <hints>
+                <readOnly/>
+            </hints>
+            <int size="1">
+                <name>State</name>
+                <map>
+                    <relation><property>0</property><value>Off</value></relation>
+                    <relation><property>1</property><value>On</value></relation>
+                    <relation><property>2</property><value>Not used</value></relation>
+                </map>
+            </int>
+        </group>
+        <group replication="8">
+            <name>Clock Times</name>
+            <repname>Clock time</repname>
+            <hints>
+                <readOnly/>
+            </hints>
+            <int size="1">
+                <name>State</name>
+                <map>
+                    <relation><property>0</property><value>Off</value></relation>
+                    <relation><property>1</property><value>On</value></relation>
+                    <relation><property>2</property><value>Not known, or not used</value></relation>
+                </map>
+            </int>
+        </group>
+        <group replication="64" offset="16">
             <name>Conditionals</name>
             <repname>Conditional</repname>
             <hints>

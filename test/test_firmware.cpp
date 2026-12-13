@@ -28,6 +28,7 @@ static struct {
     int cycles;                         /* write cycles of the chip */
     int cyclesUntilPowerCut;            /* after this many, nothing is written; -1 is never */
     bool buttonsHeld;
+    bool pinDrivenLow[32];              /* what drives the board's inputs from outside */
     const char *testName;
     int checks, failures;
 } kept;
@@ -49,7 +50,17 @@ TwoWire Wire, Wire1;
 uint32_t millis(void) { return (uint32_t)(timeUs / 1000); }
 uint32_t micros(void) { return (uint32_t)++timeUs; }
 void delay(uint32_t ms) { timeUs += ms * 1000; }
-int digitalRead(int) { return kept.buttonsHeld ? LOW : HIGH; }
+static int pinModeOf[32];
+static bool pinHigh[32];                /* an output's level */
+
+void pinMode(int pin, int mode) { pinModeOf[pin] = mode; }
+void digitalWrite(int pin, int level) { pinHigh[pin] = level == HIGH; }
+int digitalRead(int pin)
+{
+    if (kept.buttonsHeld && (pin == BLUE_BUTTON_PIN || pin == GOLD_BUTTON_PIN)) return LOW;
+    if (pinModeOf[pin] == OUTPUT) return pinHigh[pin] ? HIGH : LOW;
+    return kept.pinDrivenLow[pin] ? LOW : HIGH;
+}
 void Board::reboot() { rebooted = true; }
 
 void Console::print(const char *text)
@@ -246,6 +257,11 @@ static void appendEvent(const uint8_t *bytes)
 {
     uint64_t event = 0;
     for (int i = 0; i < 8; i++) event = event << 8 | bytes[i];
+    if (event >> 16 == 0x010100000100u) {                       /* the default fast clock's */
+        append('C'); append('L'); append('K');
+        for (int shift = 12; shift >= 0; shift -= 4) append("0123456789ABCDEF"[event >> shift & 15]);
+        return;
+    }
     if (event >> 16 == NODE) {
         append('#');
         for (int shift = 12; shift >= 0; shift -= 4) append("0123456789ABCDEF"[event >> shift & 15]);
@@ -304,6 +320,7 @@ bool RPiPicoCanDriver_transmit_raw_can_frame(can_msg_t *frame)
     case 0x4C4: before = "+"; after = "!"; break;
     case 0x4C5: before = "+"; after = "-"; break;
     case 0x4A4: before = "+["; after = "]"; break;
+    case 0x524: before = "*["; after = "]"; break;
     case 0x547: before = "*"; break;
     case 0x544: before = "*"; after = "!"; break;
     case 0x545: before = "*"; after = "-"; break;
@@ -363,6 +380,7 @@ static void newTest(const char *name, uint8_t chipFill)
     kept.chipSize = 32768;
     kept.chipThere = true;
     kept.buttonsHeld = false;
+    memset(kept.pinDrivenLow, 0, sizeof kept.pinDrivenLow);
     memset(kept.chip, chipFill, sizeof kept.chip);
     powerCut();
     typed = "N050101019422\nY";
@@ -678,6 +696,73 @@ static void testBench(void)
     check("nothing changed", "");
 }
 
+/* Lines and clock times, through the library and the board's pins (logic_node_spec.md 5.1, 5.2). */
+static void clockSays(int hour, int minute)
+{
+    const uint8_t bytes[8] = { 1, 1, 0, 0, 1, 0, (uint8_t)hour, (uint8_t)minute };
+    frameToNode(0x19000000 | 0x5B4 << 12, bytes, 8);
+    wait(20);
+}
+
+static void testLinesAndClock(void)
+{
+    newTest("Lines and a fast clock", 0xFF);
+    wait(6000);
+    check("login", "INIT");
+    writeByte(AT(line[0].function), LOGIC_LINE_INPUT_LOW);
+    writeByte(AT(line[2].function), LOGIC_LINE_OUTPUT_HIGH);
+    writeByte(AT(line[15].function), LOGIC_LINE_OUTPUT_LOW);
+    writeByte(AT(clockTime[0].fromHour), 22);
+    writeByte(AT(clockTime[0].untilHour), 6);
+    writeByte(AT(clock), 1);
+    writeByte(CONDITIONAL(1, group), LOGIC_GROUP_LAST);
+    writeByte(CONDITIONAL(1, variable1.source), LOGIC_SOURCE_CLOCK_TIME);
+    writeByte(CONDITIONAL(1, variable1.number), 1);
+    writeByte(CONDITIONAL(1, function), LOGIC_V1_ONLY);
+    writeByte(CONDITIONAL(1, action[0].send), LOGIC_IMMEDIATELY);
+    writeByte(CONDITIONAL(2, group), LOGIC_GROUP_LAST);
+    writeEvent(CONDITIONAL(2, variable1.trueEvent), "#0100");
+    writeEvent(CONDITIONAL(2, variable1.falseEvent), "#0101");
+    writeByte(CONDITIONAL(2, function), LOGIC_V1_ONLY);
+    writeByte(CONDITIONAL(2, action[0].send), LOGIC_IMMEDIATELY);
+    wait(4000);
+    check("the new events", "+#0101 +#0100 +#0105! +#0104- +#011F! +#011E- *#1004 *#100C *#0101! *#0100-");
+    checkNumber("line 1 has its pull-up", pinModeOf[IO1_PIN1], INPUT_PULLUP);
+    checkNumber("line 3 is an output", pinModeOf[IO1_PIN3], OUTPUT);
+    checkNumber("line 3 is off: low", pinHigh[IO1_PIN3], 0);
+    checkNumber("line 16, the Blue button's pin, is off: high", pinHigh[IO2_PIN10], 1);
+
+    kept.pinDrivenLow[IO1_PIN1] = true;
+    wait(25);
+    check("not before 30 ms", "");
+    wait(20);
+    check("line 1's event, and what it causes", "#0100 #100C");
+    report("#0104", "");
+    checkNumber("line 3 follows the bus", pinHigh[IO1_PIN3], 1);
+    wait(12000);
+
+    powerCut();
+    wait(1000);
+    check("the Clock setting takes effect at startup",
+          "INIT *[CLK7FFF] *[CLK8000] *#1004 *#100C! *#0101 *#0100 +[CLK7FFF] +[CLK8000] +#0101- +#0100! +#0105- "
+          "+#0104! +#011F! +#011E- CLKF000 ?#0101 ?#0100 ?#0105 ?#0104 ?#011F ?#011E");
+    checkNumber("line 3 is on again", pinHigh[IO1_PIN3], 1);
+    checkNumber("the clock is not known yet", status(12), 255);
+    clockSays(23, 0);
+    checkNumber("23:00", status(12), 23);
+    checkNumber("clock time 1 is on", status(40), LOGIC_TRUE);
+    checkNumber("line 1 is on", status(24), LOGIC_TRUE);
+    checkNumber("line 2 is not used", status(25), LOGIC_NONE);
+    wait(4000);
+    check("after the questions, the clock time counts", "#1004");
+    clockSays(6, 0);
+    checkNumber("clock time 1 is off", status(40), LOGIC_FALSE);
+    check("false sends nothing", "");
+    typed = "s";
+    wait(10);
+    checkConsole("Clock: ");
+}
+
 static void testResets(void)
 {
     newTest("Back to the defaults", 0xFF);
@@ -787,6 +872,7 @@ extern "C" int main(void)
     testMast();
     testCircuit();
     testBench();
+    testLinesAndClock();
     testResets();
     testChips();
 
