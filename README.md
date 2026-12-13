@@ -5,8 +5,9 @@ with other events: a signal aspect from block detectors, a crossing gate from an
 a route from one button. It uses the conditionals that Tower LCC and Signal LCC users already know,
 64 of them in one node, set up from JMRI.
 
-**Status (2026-12-12):** the firmware builds and passes its tests on a PC. **It has not run on a board
-yet.** The first steps for that are in [Bench test](#bench-test).
+**Status (2026-12-13):** the whole [Bench test](#bench-test) passed on one board: a signal mast and a
+crossing gate set up and run from JMRI, their states after a power cut, the buttons, the watchdog and the
+upgrade over LCC. Lines and clock times come in phase L3.
 
 What it does exactly is in
 [`logic_node_spec.md`](../LCC_RPiPico_Common/logic_node_spec.md) in `LCC_RPiPico_Common`, the folder that
@@ -120,7 +121,7 @@ Block B is right behind the signal, block C is the next one. One group of three:
 
 ## Bench test
 
-Nothing here has been done yet. Phase L2 is finished when parts B and C work.
+All five parts passed on 2026-12-13, on one board.
 
 Use a bench bus with no layout on it: node, JMRI's adapter, and power. Event numbers below are the last
 two bytes of the node's own event IDs, so `10.04` on node `05.01.01.01.94.22` means
@@ -155,11 +156,14 @@ watch them in the OpenLCB Monitor.
 **C. The crossing gate.** Conditionals 4, 5 and 6 are all `Last (Single)` with `V1 only`. All three use
 conditional 4's events: copy `10.18` (approach) and `10.19` (clear) into Variable 1 of 5 and 6.
 
-| | Trigger | Action when True and False | Delay | Actions |
-|---|---|---|---|---|
-| 4 | On Variable Change | Send then Exit Group, both | 3 Seconds | 1: Immediate if True (lights on, `10.1C`). 2: Delayed if True (gate down, `10.1D`). 3: Immediate if False (gate up, `10.1E`) |
-| 5 | On Variable Change | Send then Exit Group, both | 4 Seconds | 1: Delayed if False (lights off, `10.24`) |
-| 6 | On Matching Event | as they are | 30 Seconds, Retriggerable `Yes` | 1: Delayed if True, with event `10.19` |
+| | Trigger | Action when True | Action when False | Delay | Actions |
+|---|---|---|---|---|---|
+| 4 | On Variable Change | Send then Exit Group | **Send then Exit Group** | 3 Seconds | 1: Immediate if True (lights on, `10.1C`). 2: Delayed if True (gate down, `10.1D`). 3: Immediate if False (gate up, `10.1E`) |
+| 5 | On Variable Change | Send then Exit Group | **Send then Exit Group** | 4 Seconds | 1: Delayed if False (lights off, `10.24`) |
+| 6 | On Matching Event | as it is | as it is (Evaluate Next) | 30 Seconds, Retriggerable `Yes` | 1: Delayed if True, with event `10.19` |
+
+Action when False starts as "Evaluate Next", which sends nothing. If `10.1E` and `10.24` never come, it is
+still that on conditional 4 or 5.
 
 | Do | The node sends |
 |---|---|
