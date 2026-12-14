@@ -211,8 +211,9 @@ watch them in the OpenLCB Monitor.
 2. Give it its node ID: `N` and its 12 hex digits on the console, as `N05.01.01.01.94.22` or `N050101019422`.
    Check the ID in the reply, then type `Y`. Use one that no other node has. A
    board that already had an ID keeps it. Giving it another one sets everything back to the defaults.
-3. Type `v`. It must say `0 of 9472 bytes differ`. Type it ten times. If it ever differs, set `I2C_CLOCK_HZ`
-   to `100000` in [`BoardSettings.h`](BoardSettings.h) and note it: the pull-ups are then too weak for 400 kHz.
+3. Type `v`. It must say `0 of 9472 bytes differ`, or `0 of 18432` with a 64 KB chip. Type it ten
+   times. If it ever differs, set `I2C_CLOCK_HZ` to `100000` in [`BoardSettings.h`](BoardSettings.h) and
+   note it: the pull-ups are then too weak for 400 kHz.
 4. Open the node's configuration in JMRI. Check that Live Status can be read, says `Running`, and can't
    be changed.
 
@@ -276,7 +277,7 @@ Live Status shows each line's state.
 **G. A fast clock.** Clock events are ordinary event reports, so JMRI's Send Event Produced can play the
 clock: `01.01.00.00.01.00.HH.MM` reports the time HH:MM on the default fast clock, in hexadecimal. Set:
 - Logic Settings, Clock: `Default fast clock`. Then restart the node
-- Clock time 1: from 22 h 0 min until 6 h 0 min
+- Clock Times, Time 1: from 22 h 0 min until 6 h 0 min
 - Conditional 8: Group Function `Last (Single)`, Variable 1 Source `A clock time`, Number `1`, Logic Function
   `V1 only`, Action when False `Send then Exit Group`, Action 1 `Immediate if True` (`10.3C`), Action 2
   `Immediate if False` (`10.3D`)

@@ -68,7 +68,7 @@
         <name>Track Circuits Received</name>
         <group replication="8">
             <name>Circuits</name>
-            <repname>Circuit</repname>
+            <repname></repname>
             <string size="16">
                 <name>Description</name>
             </string>
@@ -83,7 +83,7 @@
         <description>Events to copy into the actions of conditionals, one for each speed. Give the Stop event to the node that receives the circuit.</description>
         <group replication="8">
             <name>Circuits</name>
-            <repname>Circuit</repname>
+            <repname></repname>
             <string size="16">
                 <name>Description</name>
             </string>
@@ -118,7 +118,7 @@
         <description>Spans of time on the fast clock chosen in Logic Settings. A variable whose Source is a Clock time is true inside its span. A span may cross midnight; Until is not included. A span from a time until the same time is not used.</description>
         <group replication="8">
             <name>Clock Times</name>
-            <repname>Clock time</repname>
+            <repname>Time </repname>
             <string size="16">
                 <name>Description</name>
             </string>
@@ -153,7 +153,7 @@
         <description>The board's 16 lines: pins 1-4 and 7-10 of IO1 are lines 1-8, those of IO2 are lines 9-16. They are 3.3 V Pico pins: relays, lamps and motors need a driver board. Line 16 is the Blue button's pin on a v3.0 board; on a v2.95 board lines 14 and 15 are the Blue and Gold buttons' pins.</description>
         <group replication="16">
             <name>Lines</name>
-            <repname>Line</repname>
+            <repname></repname>
             <string size="16">
                 <name>Description</name>
             </string>
@@ -188,7 +188,7 @@
         <name>Conditionals</name>
         <group replication="64">
             <name>Conditionals</name>
-            <repname>Conditional</repname>
+            <repname></repname>
             <string size="32">
                 <name>Description</name>
             </string>
@@ -391,7 +391,7 @@
             </group>
             <group replication="4">
                 <name>Actions</name>
-                <repname>Action</repname>
+                <repname></repname>
                 <int size="1">
                     <name>Send</name>
                     <default>0</default>
@@ -472,7 +472,7 @@
         </group>
         <group replication="16">
             <name>Lines</name>
-            <repname>Line</repname>
+            <repname></repname>
             <hints>
                 <readOnly/>
             </hints>
@@ -487,7 +487,7 @@
         </group>
         <group replication="8">
             <name>Clock Times</name>
-            <repname>Clock time</repname>
+            <repname>Time </repname>
             <hints>
                 <readOnly/>
             </hints>
@@ -502,7 +502,7 @@
         </group>
         <group replication="64" offset="16">
             <name>Conditionals</name>
-            <repname>Conditional</repname>
+            <repname></repname>
             <hints>
                 <readOnly/>
             </hints>
