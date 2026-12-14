@@ -5,12 +5,12 @@ with other events: a signal aspect from block detectors, a crossing gate from an
 a route from one button. It uses the conditionals that Tower LCC and Signal LCC users already know,
 64 of them in one node, or 128 with a 64 KB settings chip, set up from JMRI.
 
-**Status (2026-12-13):** parts A to E of the [Bench test](#bench-test) passed on one board: a signal mast
-and a crossing gate set up and run from JMRI, their states after a power cut, the buttons, the watchdog and
-the upgrade over LCC. Phase L3 has begun: the 16 lines, clock times and a converter for Tower LCC and Signal
-LCC-32H conditionals are written and pass on a PC, and so is a build for a 64 KB settings chip with 128
-conditionals. Parts F and G, which try lines and clock times on a board, have not been run, no converted file has
-been restored onto a node yet, and the 64 KB build hasn't run on a board.
+**Status (2026-12-14):** the whole [Bench test](#bench-test) has passed. Parts A to E passed on one board on
+2026-12-13: a signal mast and a crossing gate set up and run from JMRI, their states after a power cut, the
+buttons, the watchdog and the upgrade over LCC. On 2026-12-14 the 64 KB build ran on a v2.95 board with a
+24LC512: a layout's 120 conditionals, gathered by the converter from its nodes' JMRI backups, were
+restored onto it and read back, and parts F and G passed, the lines and a fast clock. Still to
+come in phase L3: test 27, a Signal LCC-32H on both ends of a track circuit, and the conditionals on the layout.
 
 What it does exactly is in
 [`logic_node_spec.md`](../LCC_RPiPico_Common/logic_node_spec.md) in `LCC_RPiPico_Common`, the folder that
@@ -196,7 +196,8 @@ A few things are changed on the way, and the report says each time:
 
 ## Bench test
 
-Parts A to E passed on 2026-12-13, on one board. Parts F and G, for phase L3, have not been run.
+Parts A to E passed on 2026-12-13, on one board. Parts F and G passed on 2026-12-14, on a v2.95 board with
+a 24LC512 and the 64 KB build.
 
 Use a bench bus with no layout on it: node, JMRI's adapter, and power. Event numbers below are the last
 two bytes of the node's own event IDs, so `10.04` on node `05.01.01.01.94.22` means
