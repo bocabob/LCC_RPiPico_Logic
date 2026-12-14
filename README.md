@@ -64,15 +64,20 @@ risk.
 
 ## Hardware
 
-A v3.x Node board with a Pico 2. No breakout board.
+A v3.0 Node board with a Pico 2, or a v2.95 one. No breakout board. [`ProjectConfig.h`](ProjectConfig.h) picks
+the board: the two differ only in pin 10 of IO2 and in the buttons.
 
 | Part | Details |
 |---|---|
 | CAN controller | MCP2517/2518FD on SPI0 (gp0–4) |
 | Settings chip | 24LC256 (32 KB), or 24LC512 (64 KB) for 128 conditionals; on I2C1 (gp6/7), address `0x50`, at 400 kHz |
 | Lines 1–8 | IO1 pins 1–4 and 7–10 (gp8–15). Pin 5 is ground, pin 6 the jumper-selected 3.3 V or 5 V |
-| Lines 9–16 | IO2 pins 1–4 and 7–10 (gp16–22, gp5) |
-| Blue and Gold buttons | gp5 and gp28: factory reset, held together at power-up. Line 16 shares the Blue button's pin |
+| Lines 9–16 | IO2 pins 1–4 and 7–10: gp16–22, then gp5 on v3.0 or gp26 on v2.95 (also IO3 pin 1) |
+| Blue and Gold buttons, v3.0 | gp5 and gp28: factory reset, held together at power-up. Line 16 shares the Blue button's pin |
+| Blue and Gold buttons, v2.95 | gp21 and gp22, the pins of lines 14 and 15. No factory reset there: two inputs on those lines that read low at power-up, such as two occupied blocks, would wipe the settings. Use the console's `erase` |
+
+A button's line also lights the button's LED when it is a high output. Don't press the button of a line that
+is an output: that shorts the output to ground.
 
 The lines are 3.3 V Pico pins good for a few milliamps: an LED with a 1 kΩ resistor is fine, but relays,
 lamps and motors need a driver board. Don't put 5 V on an input. An input set to "on when high" has no
@@ -89,7 +94,9 @@ To change a node over:
 1. In JMRI, open the node's configuration and press **Backup...**.
 2. Fit the 24LC512 in IC5.
 3. In [`BoardSettings.h`](BoardSettings.h), put `//` in front of `#define I2C_DEVICESIZE 32768` and take it off
-   `#define I2C_DEVICESIZE 65536`. Build and upload.
+   `#define I2C_DEVICESIZE 65536`. On a v2.95 board, also swap the two board lines in
+   [`ProjectConfig.h`](ProjectConfig.h). Build and upload over USB: an update over LCC refuses an image built
+   for the other chip size.
 4. Give the node its ID again with the `N` and `Y` serial commands: a new chip has none.
 5. **Clear JMRI's CDI cache,** or JMRI shows the 32 KB layout and writes the track circuits to the wrong place.
 6. Open the configuration, press **Restore...** and choose the file from step 1, then **Save Changes**. Every
@@ -243,7 +250,7 @@ start the node asks for its variables' events ("Identify Producers" in the monit
 sends nothing, because nothing changed.
 
 **E. The rest**
-1. Hold Blue and Gold for 2 seconds at power-up: the defaults are back, and the node ID stays.
+1. On a v3.0 board, hold Blue and Gold for 2 seconds at power-up: the defaults are back, and the node ID stays.
 2. `W0`, then `W1`: the board resets within 3 seconds each time, and says which loop stopped.
 3. Load the `.bin` over LCC with JMRI's Firmware Downloader.
 

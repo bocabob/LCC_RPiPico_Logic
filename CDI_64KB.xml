@@ -150,7 +150,7 @@
     </segment>
     <segment origin="1168" space="253">
         <name>Lines</name>
-        <description>The board's 16 lines: pins 1-4 and 7-10 of IO1 are lines 1-8, those of IO2 are lines 9-16. They are 3.3 V Pico pins: relays, lamps and motors need a driver board. Line 16 is the Blue button's pin.</description>
+        <description>The board's 16 lines: pins 1-4 and 7-10 of IO1 are lines 1-8, those of IO2 are lines 9-16. They are 3.3 V Pico pins: relays, lamps and motors need a driver board. Line 16 is the Blue button's pin on a v3.0 board; on a v2.95 board lines 14 and 15 are the Blue and Gold buttons' pins.</description>
         <group replication="16">
             <name>Lines</name>
             <repname>Line</repname>

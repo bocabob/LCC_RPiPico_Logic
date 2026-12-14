@@ -105,6 +105,8 @@ static void _write_factory_defaults(void) {
 // reinitialize configuration memory to CDI defaults. Does NOT touch the
 // protected NVM identity region above CONFIG_MEM_SIZE (§7.1) — node ID
 // survives this reset, same as it survives the 'erase'/'i' serial commands.
+// Only where BoardSettings.h defines LOGIC_HAS_RESET_BUTTONS: not on a v2.95 board, whose buttons are lines.
+#if defined(LOGIC_HAS_RESET_BUTTONS)
 void _check_factory_reset_gesture(void) {
   pinMode(BLUE_BUTTON_PIN, INPUT_PULLUP);
   pinMode(GOLD_BUTTON_PIN, INPUT_PULLUP);
@@ -126,6 +128,7 @@ void _check_factory_reset_gesture(void) {
   }
   Serial.println("Released early — factory reset cancelled.");
 }
+#endif
 
 // LCC_NODE_STANDARD.md §7.1 (+12): the EEPROM_VERSION marker records which layout last wrote this chip's
 // defaults. Every Logic node has had one from the start, so a chip without this version's marker holds
@@ -159,7 +162,9 @@ static bool _load_settings(void) {
 
   if (ConfigMemHelper_chip_usable) {
 
+#if defined(LOGIC_HAS_RESET_BUTTONS)
     _check_factory_reset_gesture();
+#endif
     _check_for_nvm_initialization();
 
     Serial.println("Loading NVM values into Config Mem data variable");

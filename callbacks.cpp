@@ -80,7 +80,8 @@ static const event_id_t _clocks[] = { BROADCAST_TIME_ID_DEFAULT_FAST_CLOCK, BROA
 static event_id_t _clock_id = 0;
 static bool _ask_the_clock = false;
 
-// The board's 16 lines: pins 1-4 and 7-10 of IO1, then of IO2 (spec 2). Line 16 is the Blue button's pin.
+// The board's 16 lines: pins 1-4 and 7-10 of IO1, then of IO2 (spec 2). On a v3.0 board line 16 is the Blue
+// button's pin; on a v2.95 board lines 14 and 15 are the Blue and Gold buttons' pins.
 static const uint8_t _line_pin[LOGIC_NODE_LINES] = {
   IO1_PIN1, IO1_PIN2, IO1_PIN3, IO1_PIN4, IO1_PIN7, IO1_PIN8, IO1_PIN9, IO1_PIN10,
   IO2_PIN1, IO2_PIN2, IO2_PIN3, IO2_PIN4, IO2_PIN7, IO2_PIN8, IO2_PIN9, IO2_PIN10

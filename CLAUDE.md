@@ -7,7 +7,9 @@ This file provides guidance to Claude Code when working with code in this reposi
 logic files' comments are the specification's. This file documents only what is specific to this node.
 
 ## Build Environment
-- **Board family/revision**: v3.x Node board, `LCC_BOARD_NODE_V30` (`ProjectConfig.h`), Pico 2
+- **Board family/revision**: v3.0 Node board, `LCC_BOARD_NODE_V30` (`ProjectConfig.h`), Pico 2. A v2.95 board
+  works too (`LCC_BOARD_NODE_V295`): line 16 moves to gp26, Blue and Gold are lines 14 and 15, and the
+  Blue+Gold reset is left out (`LOGIC_HAS_RESET_BUTTONS` in `BoardSettings.h`). The PC tests use v3.0
 - **Node Standard revision**: 35 (`StandardVersion.h`); SNIP software version 35.1, mirrored in `CDI.xml`
 - Libraries: `ACAN2517` and `I2C_EEPROM` only. No `LibPrintf`: its `printf` macro breaks `Serial.printf`, which
   this node uses

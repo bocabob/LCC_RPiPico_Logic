@@ -22,10 +22,14 @@
 //  Board hardware selection
 //  Set in ProjectConfig.h — do not define here or in individual .cpp files.
 // --------------------------------------------
-#if defined(LCC_BOARD_NODE_V30)
+#if defined(LCC_BOARD_NODE_V30) && defined(LCC_BOARD_NODE_V295)
+  #error "Two boards defined. Set only one in ProjectConfig.h"
+#elif defined(LCC_BOARD_NODE_V30)
   #include "board_configs/BoardPins_Node_v30.h"
+#elif defined(LCC_BOARD_NODE_V295)
+  #include "board_configs/BoardPins_Node_v295.h"
 #else
-  #error "No board version defined. Set LCC_BOARD_NODE_V30 in ProjectConfig.h"
+  #error "No board version defined. Set LCC_BOARD_NODE_V30 or LCC_BOARD_NODE_V295 in ProjectConfig.h"
 #endif
 
 // --------------------------------------------
@@ -34,6 +38,15 @@
 // --------------------------------------------
 #if defined(LCC_BOARD_NODE_V30)
   #define BOARD_HARDWARE_VERSION_STR "3.0"
+#elif defined(LCC_BOARD_NODE_V295)
+  #define BOARD_HARDWARE_VERSION_STR "2.95"
+#endif
+
+// The Blue+Gold factory reset at power-up (LCC_NODE_STANDARD.md §7.2), on the v3.0 board only. On a v2.95
+// board both buttons are line pins (lines 14 and 15), and two inputs there that read low at power-up, such as
+// two occupied blocks, would wipe the settings. There the console's "erase" does it instead.
+#if defined(LCC_BOARD_NODE_V30)
+  #define LOGIC_HAS_RESET_BUTTONS
 #endif
 
 // --------------------------------------------
@@ -65,6 +78,14 @@
 // #define I2C_DEVICESIZE        512  // 24LC04
 // #define I2C_DEVICESIZE        256  // 24LC02
 // #define I2C_DEVICESIZE        128  // 24LC01
+#endif
+
+// The board in the firmware image's identity marker (node_firmware.cpp, Node Standard §10.1): a 64 KB
+// build's image names the chip too, so an update over LCC refuses an image built for the other chip size.
+// A 32 KB image would otherwise be taken by a 64 KB node, miss its node ID and write its own defaults over
+// the conditionals. A 32 KB build keeps the plain board name, as before.
+#if I2C_DEVICESIZE == 65536
+  #define NODE_FIRMWARE_BOARD "node-v" BOARD_HARDWARE_VERSION_STR "-64kb"
 #endif
 
 // -------------------------------------------
