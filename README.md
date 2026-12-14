@@ -208,7 +208,8 @@ watch them in the OpenLCB Monitor.
 **A. First start**
 1. Flash it over USB. At the first start it writes its defaults, also on a board that was another node
    before: **that board's settings are lost**, so save them from JMRI first if you need them.
-2. Give it its node ID: `N` and 12 digits on the console, then `Y`. Use one that no other node has. A
+2. Give it its node ID: `N` and its 12 hex digits on the console, as `N05.01.01.01.94.22` or `N050101019422`.
+   Check the ID in the reply, then type `Y`. Use one that no other node has. A
    board that already had an ID keeps it. Giving it another one sets everything back to the defaults.
 3. Type `v`. It must say `0 of 9472 bytes differ`. Type it ten times. If it ever differs, set `I2C_CLOCK_HZ`
    to `100000` in [`BoardSettings.h`](BoardSettings.h) and note it: the pull-ups are then too weak for 400 kHz.
@@ -360,7 +361,7 @@ ID and saved states stay. The logic keeps running until the restart at the end.
 | `f` | Firmware: this image's identity and CRC-32, and the upgrade's state |
 | `w` | Watchdog: its state, and each loop's longest turn |
 | `W0` / `W1` | Stop `loop()` / `loop1()` to test the watchdog |
-| `N` | Give the node its ID: `N` and 12 hex digits, then `Y` |
+| `N` | Give the node its ID: `N` and 12 hex digits, with or without dots, then `Y` |
 
 None of these touches the node ID except `N`. The ID, the settings and the states are all on the settings chip.
 

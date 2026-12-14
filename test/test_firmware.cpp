@@ -531,6 +531,49 @@ static void testNewNode(void)
     checkNumber("the chip is as it was", memcmp(kept.chipBefore, kept.chip, sizeof kept.chip), 0);
 }
 
+/* The node ID as JMRI shows it, with dots: once, 'N' read 12 characters, "05.01.01.01.", and wrote 0x05. */
+static void testNodeIdForms(void)
+{
+    newTest("The node ID typed with dots", 0xFF);
+    wait(2000);
+    consoleLength = 0;
+    console[0] = 0;
+
+    typed = "N05.01.01.01.94\r\n";
+    wait(10);
+    checkConsole("Usage: N<12 hex digits>");
+    typed = "Y";
+    wait(10);
+    checkConsole("Nothing is waiting for 'Y'");
+
+    typed = "N05.01.01.01.94.1Ai\r\n";
+    wait(10);
+    checkNumber("the rest of the line isn't run", strstr(console, "Resetting NVM") == NULL, 1);
+    checkConsole("Usage: N<12 hex digits>");
+
+    typed = "N000000000000000000000000000000000000000000000000000000000000i\nY";   /* past the 48 read */
+    wait(10);
+    checkNumber("a long line: none of it is run", strstr(console, "Resetting NVM") == NULL, 1);
+    checkConsole("Nothing is waiting for 'Y'");
+    checkNumber("no reboot yet", rebooted, 0);
+
+    typed = "N05.01.01.01.94.1A\r\n";
+    wait(10);
+    checkConsole("Confirm with 'Y'");
+    checkNumber("not without Y", rebooted, 0);
+    typed = "Y";
+    wait(10);
+    checkNumber("Y reboots", rebooted, 1);
+    powerCut();
+    checkNumber("the ID with dots", NodeIdentity_read() == 0x05010101941AULL, 1);
+
+    typed = "N 05:01:01:01:94:22\nY";
+    wait(10);
+    checkNumber("with colons, Y reboots", rebooted, 1);
+    powerCut();
+    checkNumber("the ID with colons", NodeIdentity_read() == NODE, 1);
+}
+
 static void testMast(void)
 {
     newTest("The mast, from JMRI", 0xFF);
@@ -897,6 +940,7 @@ extern "C" int main(void)
     memcpy(MEMORY_COPY, __DATA_BEGIN__, (size_t)(_end - __DATA_BEGIN__));
 
     testNewNode();
+    testNodeIdForms();
     testMast();
     testCircuit();
     testLastOnes();
