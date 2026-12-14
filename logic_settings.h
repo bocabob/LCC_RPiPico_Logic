@@ -25,7 +25,7 @@
 #define LOGIC_NODE_CIRCUITS 64          /* track circuits received */
 #elif I2C_DEVICESIZE == 32768
 #define LOGIC_NODE_CONDITIONALS 64
-#define LOGIC_NODE_CIRCUITS 8
+#define LOGIC_NODE_CIRCUITS 32
 #else
 #error "The Logic node needs a 32 KB or 64 KB settings chip: set I2C_DEVICESIZE in BoardSettings.h"
 #endif
@@ -64,11 +64,7 @@ typedef struct {
     uint8_t clock;                      /* 0 none, 1 default fast clock, 2 real time, 3 and 4 alternates */
     uint8_t spare1[13];
 
-#if LOGIC_NODE_CIRCUITS == 8
-    LogicStoredCircuit circuitReceived[8];
-#else
-    uint8_t unused[192];                /* where a 32 KB chip has its track circuits received */
-#endif
+    uint8_t unused[192];                /* where a 32 KB chip had its 8 track circuits received, before 0xA2 */
     struct {
         char description[16];
         uint8_t event[8][8];            /* one for each speed */
@@ -87,9 +83,7 @@ typedef struct {
 
     uint8_t spare2[240];
     LogicStoredConditional conditional[LOGIC_NODE_CONDITIONALS];
-#if LOGIC_NODE_CIRCUITS == 64
-    LogicStoredCircuit circuitReceived[64];
-#endif
+    LogicStoredCircuit circuitReceived[LOGIC_NODE_CIRCUITS];   /* after the conditionals on both chips */
 } LogicSettings;
 
 /* The map of 7.1. Nothing here may move once a node is in use. */
@@ -101,9 +95,9 @@ static_assert(offsetof(LogicSettings, line) == 1168, "lines");
 static_assert(offsetof(LogicSettings, conditional) == 2048, "conditionals");
 static_assert(sizeof(LogicStoredConditional) == 116, "one conditional");
 static_assert(sizeof(LogicStoredCircuit) == 24, "one track circuit received");
-#if LOGIC_NODE_CIRCUITS == 8
-static_assert(offsetof(LogicSettings, circuitReceived) == 144, "track circuits received");
-static_assert(sizeof(LogicSettings) == 9472, "the end of the settings");
+#if I2C_DEVICESIZE == 32768
+static_assert(offsetof(LogicSettings, circuitReceived) == 9472, "track circuits received");
+static_assert(sizeof(LogicSettings) == 10240, "the end of the settings");
 #else
 static_assert(offsetof(LogicSettings, circuitReceived) == 16896, "track circuits received");
 static_assert(sizeof(LogicSettings) == 18432, "the end of the settings");
@@ -115,15 +109,17 @@ static_assert(sizeof(LogicSettings) == 18432, "the end of the settings");
  * pages and starts on one, so no page is shared by two records.
  */
 #define LOGIC_RECORDS 4
-#if LOGIC_NODE_CIRCUITS == 8
-#define LOGIC_RECORDS_ADDRESS 32128
-#define LOGIC_RECORD_BYTES 128
+#define LOGIC_RECORD_BYTES 256
+#if I2C_DEVICESIZE == 32768
+#define LOGIC_RECORDS_ADDRESS 31680     /* the last 1 KB below the protected bytes */
 #define LOGIC_PAGE_BYTES 64
 #else
 #define LOGIC_RECORDS_ADDRESS 64256
-#define LOGIC_RECORD_BYTES 256
 #define LOGIC_PAGE_BYTES 128
 #endif
+static_assert(sizeof(LogicSettings) <= LOGIC_RECORDS_ADDRESS, "the records come after the settings");
+static_assert(LOGIC_RECORDS_ADDRESS + LOGIC_RECORDS * LOGIC_RECORD_BYTES <= I2C_DEVICESIZE - 64,
+              "the records come before the protected bytes");
 
 /* The live status page (7.4): read-only, from memory, above any chip's addresses. */
 #define LOGIC_STATUS_ADDRESS 0x100000

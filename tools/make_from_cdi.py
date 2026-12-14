@@ -23,11 +23,11 @@ ARRAYS = 'openlcb_user_config.c'
 
 # What changes for 64 KB, and how many times each must be found.
 CHANGES = [
-    ('<segment origin="144" space="253">\n        <name>Track Circuits Received</name>\n        <group replication="8">',
+    ('<segment origin="9472" space="253">\n        <name>Track Circuits Received</name>\n        <group replication="32">',
      '<segment origin="16896" space="253">\n        <name>Track Circuits Received</name>\n        <group replication="64">', 1),
     ('<segment origin="2048" space="253">\n        <name>Conditionals</name>\n        <group replication="64">',
      '<segment origin="2048" space="253">\n        <name>Conditionals</name>\n        <group replication="128">', 1),
-    ('other conditional (1-64), clock time (1-8) or track circuit received (1-8).',
+    ('other conditional (1-64), clock time (1-8) or track circuit received (1-32).',
      'other conditional (1-128), clock time (1-8) or track circuit received (1-64).', 2),
     ('<max>64</max>', '<max>128</max>', 2),
     ('<group replication="64" offset="16">\n            <name>Conditionals</name>',

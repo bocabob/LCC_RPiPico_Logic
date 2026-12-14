@@ -27,10 +27,10 @@
 #define CDI_LOGIC_SETTINGS_CLOCK_ADDR              130
 #define CDI_LOGIC_SETTINGS_END                     131
 
-// Segment Track Circuits Received: space 253, origin 144, 192 bytes
-#define CDI_TRACK_CIRCUITS_RECEIVED_ADDR           144
-#define CDI_TRACK_CIRCUITS_RECEIVED_CIRCUITS_ADDR  144
-#define CDI_TRACK_CIRCUITS_RECEIVED_END            336
+// Segment Track Circuits Received: space 253, origin 9472, 768 bytes
+#define CDI_TRACK_CIRCUITS_RECEIVED_ADDR           9472
+#define CDI_TRACK_CIRCUITS_RECEIVED_CIRCUITS_ADDR  9472
+#define CDI_TRACK_CIRCUITS_RECEIVED_END            10240
 
 // Segment Track Circuits Sent: space 253, origin 336, 640 bytes
 #define CDI_TRACK_CIRCUITS_SENT_ADDR               336

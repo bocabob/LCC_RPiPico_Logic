@@ -64,9 +64,9 @@
             </map>
         </int>
     </segment>
-    <segment origin="144" space="253">
+    <segment origin="9472" space="253">
         <name>Track Circuits Received</name>
-        <group replication="8">
+        <group replication="32">
             <name>Circuits</name>
             <repname></repname>
             <string size="16">
@@ -251,7 +251,7 @@
                 </int>
                 <int size="1">
                     <name>Number</name>
-                    <description>Which line (1-16), other conditional (1-64), clock time (1-8) or track circuit received (1-8).</description>
+                    <description>Which line (1-16), other conditional (1-64), clock time (1-8) or track circuit received (1-32).</description>
                     <min>0</min>
                     <max>64</max>
                     <default>0</default>
@@ -327,7 +327,7 @@
                 </int>
                 <int size="1">
                     <name>Number</name>
-                    <description>Which line (1-16), other conditional (1-64), clock time (1-8) or track circuit received (1-8).</description>
+                    <description>Which line (1-16), other conditional (1-64), clock time (1-8) or track circuit received (1-32).</description>
                     <min>0</min>
                     <max>64</max>
                     <default>0</default>

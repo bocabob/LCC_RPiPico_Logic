@@ -65,7 +65,7 @@
 // --------------------------------------------
 
 // Define the size of the EEPROM chip or use 4096 if using emulated internal flash storage.
-// This node builds for 32768 (64 conditionals, 8 track circuits received) or 65536 (128 and 64).
+// This node builds for 32768 (64 conditionals, 32 track circuits received) or 65536 (128 and 64).
 // The #ifndef lets the PC tests build both (test/run_tests.py).
 #ifndef I2C_DEVICESIZE
 // #define I2C_DEVICESIZE      65536  // 24LC512
@@ -117,8 +117,8 @@
 // The version of the settings' layout on the chip (logic_settings.h, CDI.xml). Bump it when anything in it
 // moves: the next boot then writes the defaults. The other nodes' versions are 8, 9 and 0xC1; this one
 // counts from 0xA1, so a board that comes from another node is recognized and starts with this node's
-// defaults.
-#define EEPROM_VERSION 0xA1
+// defaults. 0xA2: 32 track circuits received on a 32 KB chip, after the conditionals.
+#define EEPROM_VERSION 0xA2
 
 // The hardware watchdog (node_watchdog.h): the board resets this long after either core's loop was
 // last seen running. 0 turns it off; otherwise 1500-8000 ms. 3 s, as the CommandStation and the Booster.

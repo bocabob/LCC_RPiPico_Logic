@@ -47,7 +47,7 @@ risk.
 - **64 conditionals, or 128** with a 64 KB settings chip ([below](#a-64-kb-settings-chip)). Each has two variables
   set by events, a function that combines them, a delay and four actions that send events. Consecutive
   conditionals can form a group, such as a signal mast.
-- **Track circuits** that work with Signal LCC nodes: eight received, or 64 with a 64 KB chip, and eight sent.
+- **Track circuits** that work with Signal LCC nodes: 32 received, or 64 with a 64 KB chip, and eight sent.
 - **16 lines** on the board's IO1 and IO2 connectors, each an input or an output with its own On and Off
   events. Inputs are debounced; outputs can hold or pulse.
 - **Clock times:** spans of time on an LCC fast clock, such as 22:00 until 06:00.
@@ -102,8 +102,8 @@ To change a node over:
 6. Open the configuration, press **Restore...** and choose the file from step 1, then **Save Changes**. Every
    setting has the same name in both builds, so all of them are found. The event IDs stay the same.
 
-The track circuits received are 1 to 8 with Sources 1 to 8, as on a Tower LCC. Any of the 64 can be watched with
-Source "The track circuit in Number" and its number in **Number**.
+The track circuits received are 1 to 8 with Sources 1 to 8, as on a Tower LCC. Any of them, up to 32 on a 32 KB chip
+and 64 on a 64 KB one, can be watched with Source "The track circuit in Number" and its number in **Number**.
 
 ---
 
@@ -183,7 +183,7 @@ driving its masts: the conditionals here send it the same events its own conditi
 Settings are translated by what they mean: the three kinds of node number some choices differently, such as "V1
 Only" and "Last (Single)". The tool stops, and writes no restore file, for anything this node can't do the same
 way: "AND with Next" or "OR with Next", an action that sends a track speed, a value it doesn't know, or more than
-this node's 64 conditionals and 8 received track circuits (128 and 64 with `--chip 64`).
+this node's 64 conditionals and 32 received track circuits (128 and 64 with `--chip 64`).
 
 A few things are changed on the way, and the report says each time:
 - Blocked conditionals are left out; groups stay together.
@@ -212,7 +212,7 @@ watch them in the OpenLCB Monitor.
 2. Give it its node ID: `N` and its 12 hex digits on the console, as `N05.01.01.01.94.22` or `N050101019422`.
    Check the ID in the reply, then type `Y`. Use one that no other node has. A
    board that already had an ID keeps it. Giving it another one sets everything back to the defaults.
-3. Type `v`. It must say `0 of 9472 bytes differ`, or `0 of 18432` with a 64 KB chip. Type it ten
+3. Type `v`. It must say `0 of 10240 bytes differ`, or `0 of 18432` with a 64 KB chip. Type it ten
    times. If it ever differs, set `I2C_CLOCK_HZ` to `100000` in [`BoardSettings.h`](BoardSettings.h) and
    note it: the pull-ups are then too weak for 400 kHz.
 4. Open the node's configuration in JMRI. Check that Live Status can be read, says `Running`, and can't
@@ -343,6 +343,10 @@ The node takes a new image over LCC with JMRI's Firmware Downloader (Node Standa
 the `.uf2`. In the Arduino IDE, Sketch > Export Compiled Binary writes it to `build/`. The node refuses an image
 for another product, board or chip, or one with a hole in it, and says why on the console. Settings, node
 ID and saved states stay. The logic keeps running until the restart at the end.
+
+**From a build before 2026-12-14 on a 32 KB chip:** the settings moved, to make room for 32 track circuits
+received instead of 8, so the node starts with its defaults. Press **Backup...** in JMRI first, and restore
+that file after the upgrade: every setting keeps its name. The node ID stays. A 64 KB chip is unaffected.
 
 ---
 

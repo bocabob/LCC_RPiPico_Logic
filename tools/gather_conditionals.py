@@ -9,7 +9,7 @@ Each BACKUP is a file saved with "Backup..." in a node's configuration window in
     Signal LCC-32H   software rev-C1c
 
 --chip 64 is for a Logic node built for a 64 KB settings chip: 128 conditionals and 64 received track circuits,
-rather than 64 and 8. Backups of other nodes, and those after --also, are only read: the report says which nodes use the events that
+rather than 64 and 32. Backups of other nodes, and those after --also, are only read: the report says which nodes use the events that
 the moved conditionals send and watch. A file given twice counts once. It writes, in FOLDER (by default "converted", next to the first backup):
 
     logic_node_restore.txt   restore it onto this node with "Restore..." in JMRI, then press "Save Changes".
@@ -423,7 +423,7 @@ def main():
     parser.add_argument('backups', nargs='+', help='JMRI backup files to convert')
     parser.add_argument('--also', nargs='+', default=[], help='JMRI backup files only read, to check events against')
     parser.add_argument('--chip', type=int, choices=sorted(CDI_FOR), default=32,
-                        help='the Logic node\'s settings chip in KB: 32 (64 conditionals, 8 track circuits received) '
+                        help='the Logic node\'s settings chip in KB: 32 (64 conditionals, 32 track circuits received) '
                              'or 64 (128 and 64). Default 32')
     parser.add_argument('-o', '--output', help='folder for the files written (default: "converted" next to the first backup)')
     args = parser.parse_args()

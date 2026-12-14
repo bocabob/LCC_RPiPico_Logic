@@ -183,12 +183,12 @@ def test_stops():
         os.remove(renamed)
 
         towers = many_towers(folder, 3)
-        check('too many', run(folder, towers)[1].startswith('they don\'t fit: 96 conditionals, and this node has 64; '
-                                                            '24 track circuits to receive, and this node has 8'), True)
+        check('too many', run(folder, towers)[1].startswith('they don\'t fit: 96 conditionals, and this node has 64. '), True)
         check('nothing to restore', os.path.exists(os.path.join(folder, 'out', 'logic_node_restore.txt')), False)
         check('one fits', run(folder, towers[:1])[1], None)
-        check('two have too many circuits', run(folder, towers[:2])[1],
-              f'they don\'t fit: 16 track circuits to receive, and this node has 8. See {os.path.join(folder, "out", "report.md")}. '
+        check('two fit: 64 conditionals, 16 track circuits', run(folder, towers[:2])[1], None)
+        check('five of 8 have too many circuits', run(folder, many_towers(folder, 5, per=8, first=0x11))[1],
+              f'they don\'t fit: 40 track circuits to receive, and this node has 32. See {os.path.join(folder, "out", "report.md")}. '
               'They fit a Logic node with a 64 KB chip: run this again with --chip 64.')
         with open(os.path.join(folder, 'out', 'report.md'), encoding='utf-8') as f:
             check('the report says so too', 'run this again with --chip 64' in f.read(), True)
@@ -212,12 +212,12 @@ def test_stops():
         check('conditionals of an unknown kind', 'isn\'t a Tower LCC or a Signal LCC-32H' in run(folder, [strange])[1], True)
 
 
-def many_towers(folder, count):
-    """Tower LCCs with 32 conditionals each, every one watching one of the node's 8 track circuits."""
+def many_towers(folder, count, per=32, first=1):
+    """Tower LCCs with per conditionals each, every one watching one of the node's 8 track circuits."""
     return [backup(folder, 'tower', f'02.01.57.00.03.{n:02X}', f'T{n}',
-                   {i + 1: {'Function': 3, 'Logic Operation': 7, 'Variable #1.Source': i % 8 + 1} for i in range(32)},
+                   {i + 1: {'Function': 3, 'Logic Operation': 7, 'Variable #1.Source': i % 8 + 1} for i in range(per)},
                    {c + 1: ('', event(f'02.01.57.11.00.{n:02X}', 0x100 + 8 * c)) for c in range(8)})
-            for n in range(1, count + 1)]
+            for n in range(first, first + count)]
 
 
 def test_64kb():

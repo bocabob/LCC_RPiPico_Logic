@@ -20,6 +20,7 @@ int putchar(int c);
 static LogicSettings settings;
 static LogicNode node;
 static uint8_t chip[LOGIC_RECORDS * LOGIC_RECORD_BYTES];
+#define PAGES (LOGIC_RECORD_BYTES / LOGIC_PAGE_BYTES)  /* written for one record */
 static int pagesUntilPowerCut;          /* writes after this many are lost; -1 is never */
 static bool chipWorks;
 static int pageWrites, publishes;
@@ -543,20 +544,20 @@ static void testSaving(void)
     checkNumber("nothing changed", (unsigned long)pageWrites, 0);
     play("A:X 22995:");
     checkNumber("5 ms early", (unsigned long)pageWrites, 0);
-    wait(23010);
-    checkNumber("one record", (unsigned long)pageWrites, 2);
+    wait(23005 + 5 * PAGES);
+    checkNumber("one record", (unsigned long)pageWrites, PAGES);
     wait(40000);
-    checkNumber("and no more", (unsigned long)pageWrites, 2);
+    checkNumber("and no more", (unsigned long)pageWrites, PAGES);
 
     pageWrites = 0;
     for (int i = 0; i < 20; i++) {                  /* a change every second, for 20 seconds */
         LogicNode_event(&node, eventId(i % 2 ? "A" : "a"));
         wait(now + 1000);
         if (i == 9) checkNumber("within 10 seconds", (unsigned long)pageWrites, 0);
-        if (i == 10) checkNumber("after 10 seconds", (unsigned long)pageWrites, 2);
+        if (i == 10) checkNumber("after 10 seconds", (unsigned long)pageWrites, PAGES);
     }
     wait(now + 5000);
-    checkNumber("twice in 20 seconds", (unsigned long)pageWrites, 4);
+    checkNumber("twice in 20 seconds", (unsigned long)pageWrites, 2 * PAGES);
 
     newTest("A power cut while saving");
     ADD(.v1 = { "A", "a" }, SEND(NOW("X")));

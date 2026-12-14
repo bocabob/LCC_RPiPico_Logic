@@ -56,12 +56,13 @@ is plain C without Arduino or LCC includes, so that it runs in PC tests.
   checked in `config_mem_helper.cpp`, not by the library.
 - **States are saved only while the logic runs,** never during startup (§8.3).
 - **Writing the defaults ends with the first page,** so a power cut halfway is noticed at the next boot.
-- **Two builds,** chosen by `I2C_DEVICESIZE` in `BoardSettings.h`: 32768 (64 conditionals, 8 received track
-  circuits) or 65536 (128 and 64). The line is inside `#ifndef`, so the PC tests build both with `-D`. To compile
+- **Two builds,** chosen by `I2C_DEVICESIZE` in `BoardSettings.h`: 32768 (64 conditionals, 32 received track
+  circuits) or 65536 (128 and 64). Both put the track circuits received after the conditionals, and 144–335
+  is unused. The line is inside `#ifndef`, so the PC tests build both with `-D`. To compile
   the 64 KB one without editing the file, give arduino-cli `--build-property compiler.c.extra_flags=-DI2C_DEVICESIZE=65536`
   and the same for `compiler.cpp.extra_flags`, with a build path of its own.
 - **After `CDI.xml` changes** run `py -3 tools/make_from_cdi.py`. The PC tests check that everything it makes is up
-  to date. Bump `EEPROM_VERSION` only if something stored moves.
+  to date. Bump `EEPROM_VERSION` (0xA2 now) only if something stored moves.
 - **Lines** are read and written through hooks in `callbacks.cpp`, so `logic_node.c` stays free of Arduino. The
   **fast clock** is the library's broadcast time consumer; the Clock setting takes effect at the next start, because
   the library can't give back a clock it has set up. `_publish` registers the clock's ranges again after clearing.

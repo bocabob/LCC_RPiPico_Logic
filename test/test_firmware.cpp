@@ -609,7 +609,7 @@ static void testMast(void)
     /* Test 19 of the spec, with B occupied while the power is off. */
     const int cycles = kept.cycles;
     wait(5000);
-    checkNumber("one record is two pages", (unsigned long)(kept.cycles - cycles), 2);
+    checkNumber("one record is its pages", (unsigned long)(kept.cycles - cycles), LOGIC_RECORD_BYTES / CHIP_PAGE);
     powerCut();
     wait(1000);
     check("asking", "INIT *RED *YEL! *GRN +Bclr! +Bocc- +Cclr- +Cocc! ?Bclr ?Bocc ?Cclr ?Cocc");
@@ -859,12 +859,14 @@ static void testResets(void)
     checkNumber("Normal Operation again", (unsigned long)readSpace253(AT(resetControl), 1), 1);
     checkNumber("Normal Operation again", datagram[6], 238);
 
+#if defined(LOGIC_HAS_RESET_BUTTONS)     /* not on a v2.95 board */
     writeMast();
     kept.buttonsHeld = true;
     powerCut();
     kept.buttonsHeld = false;
     wait(1000);
     check("both buttons", "INIT");
+#endif
 
     writeMast();
     typed = "i";
