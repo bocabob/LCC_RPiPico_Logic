@@ -17,7 +17,7 @@ What it does exactly is in
 must sit next to this one. The conventions shared with the other nodes are in
 [`LCC_NODE_STANDARD.md`](../LCC_RPiPico_Common/LCC_NODE_STANDARD.md) there.
 
-**Authors:** Jim Kueneman, Bob Gamble
+**Author:** Bob Gamble
 **Credit:** the conditional model and the names of its settings come from the Tower LCC and Signal LCC
 manuals by RR-CirKits, Inc. This is an independent implementation written from those manuals.
 **Node ID range:** `05.01.01.01.94.xx`, assigned to Bob Gamble / Southern Piedmont
